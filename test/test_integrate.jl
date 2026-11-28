@@ -5307,3 +5307,40 @@ end
         @test n >= 2
     end
 end
+
+# step HS with two linear factors (a + b x)^p (c + d x)^q times a polynomial, a polynomial times xᵐ (α + β xⁿ)^q,
+# (c x)^m, conjugate factors (α ± β x beside α² - β² x², step XL's e^(k atanh(a x))), and xᵐ (α + β x)^q with m ≤ -2
+# in u = α + β x (₂F₁(-q, -1; 0; z) was -Inf, sample 130)
+@testset "Step HS: two linear factors, polynomial factors, conjugate factors" begin
+    hyp = Risch.HYP_ANSWERS[]
+    Risch.HYP_ANSWERS[] = true                          # (off in this file: the decision tests expect NotElementary)
+    build(op, args...) = Expr(:call, op isa Symbol ? op : nameof(op), args...)
+    # (k: z = 1 + k x/a > 1.6 for (a + k x)^n/x²; HypergeometricFunctions' _₂F₁(2, n + 1; n + 2; z + 0im) is wrong for
+    # 1 < z < 1.5, its value at z - 0im right)
+    vals = Dict(:a => 1.13, :b => 0.7, :c => 0.6, :d => 1.3, :e => 0.9, :f => 1.1, :g => 0.8, :m => 0.37, :n => 0.61,
+                :p => 0.43, :k => 4.0)
+    function ev(t, x0)
+        t isa Symbol && return t === :x ? complex(x0) : complex(vals[t])
+        t isa Number && return t
+        fn = t.args[1] === :_₂F₁ ? Risch._₂F₁ : Core.eval(Main, t.args[1])
+        fn((ev(s, x0) for s in t.args[2:end])...)
+    end
+    for g in (:((a + b * x) ^ (1 + n) / (c + d * x) ^ n), :((a + b * x) ^ (-1 - n) * (c + d * x) ^ n),
+              :((a + b * x) ^ m * (e + f * x) / (c + d * x) ^ m), :((a + b * x) ^ m * (c + d * x) ^ n * (e + f * x) ^ 2),
+              :(x ^ m * (c + d * x) ^ n), :((a + k * x) ^ n / x ^ 2), :(x * (a + k * x) ^ n / x ^ 3),
+              :((d + e * x) * (d ^ 2 - e ^ 2 * x ^ 2) ^ p / x), :((d + e * x) ^ 3 * (d ^ 2 - e ^ 2 * x ^ 2) ^ p / x ^ 2),
+              :(x ^ 5 * (d + e * x) * (a + b * x ^ 2) ^ p), :((1 - x ^ 2) * (1 + b * x ^ 4) ^ p), :((g * x) ^ m * (a + b * x ^ 2) ^ p),
+              :(exp(atanh(b * x)) * x ^ m), :(x ^ m / exp(2 * atanh(b * x))), :(x ^ 3 * (1 - b ^ 2 * x ^ 2) ^ p / exp(atanh(b * x))),
+              :((a + b * x) ^ m / (a ^ 2 - b ^ 2 * x ^ 2) ^ 2), :(x ^ 2 * (d ^ 2 - e ^ 2 * x ^ 2) ^ p / (d + e * x) ^ 4),
+              :((g * x) ^ m * (d ^ 2 - e ^ 2 * x ^ 2) ^ p / (d + e * x) ^ 3))
+        t = @elapsed F = Risch.risch_integrate(g, :x; build = build, lift = identity)
+        @test t < 60
+        @test occursin("_₂F₁", string(F))
+        for x0 in (0.2, 0.35, 0.5)
+            v = ev(g, x0)
+            d = (ev(F, x0 + 1e-6) - ev(F, x0 - 1e-6)) / 2e-6
+            @test abs(d - v) <= 1e-6 * max(1, abs(v))
+        end
+    end
+    Risch.HYP_ANSWERS[] = hyp
+end
