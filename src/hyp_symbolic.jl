@@ -137,6 +137,11 @@ function try_binomial_symbolic(f, x; build = nothing, lift = nothing, verify::Bo
 end
 
 function hyp2f1_term(bd::Builder, f, args...)
+    # (a rational parameter as a quotient, 3/2 for 3//2, as Rubi writes it: HypergeometricFunctions' _₂F₁ with Rational
+    # parameters throws a MethodError (gamma(4//3)) for z near 1, as for sin² w, sample 1303)
+    asquot(t) = (r = leaf_rational(t); (r === nothing || isinteger(r)) ? t :
+                 bd.build(/, bd.lift(Int(numerator(r))), bd.lift(Int(denominator(r)))))
+    args = map(asquot, args)
     try
         mk(bd, :_₂F₁, args...)
     catch err                                           # (SymEngine: _₂F₁ tries to evaluate its arguments)
@@ -287,6 +292,12 @@ end
 # the last factor locally constant (1 when (r-1)/2 is an integer), as in Rubi's cos w/√(cos² w) (Rubi 350, 1371)
 function try_trig_symbolic(f, x; build = nothing, lift = nothing, verify::Bool = true)
     @nospecialize f x
+    r = try_sincos_symbolic(f, x; build = build, lift = lift, verify = verify)
+    r === nothing || return r
+    try_trig_monomials(f, x; build = build, lift = lift, verify = verify)
+end
+function try_sincos_symbolic(f, x; build = nothing, lift = nothing, verify::Bool = true)
+    @nospecialize f x
     xk = string(x)
     bd = Builder(build === nothing ? auto_build(f, x) : build, lift === nothing ? auto_lift(f, x) : lift, x)
     p, r = SymExp(Q(0), Any[]), SymExp(Q(0), Any[])
@@ -308,18 +319,38 @@ function try_trig_symbolic(f, x; build = nothing, lift = nothing, verify::Bool =
         E === nothing ? (s.r += e) : add_exp!(bd, s, E, e)
     end
     (w !== nothing && (symbolic(p) || symbolic(r) || !isinteger(p.r) || !isinteger(r.r))) || return nothing
+    sincos_answer(bd, f, cs, p, r, w, xk)
+end
+# ∫ c sinᵖ(w) cosʳ(w) by u = sin w (the header); when that ₂F₁ is degenerate, by v = cos w:
+#   -(1/k) ∫ vʳ (1 - v²)^((p-1)/2) dv · sin^(p-1)(w)/(sin² w)^((p-1)/2)
+function sincos_answer(bd::Builder, f, cs, p::SymExp, r::SymExp, w, xk::String)
+    # (k, the coefficient of x in w: a rational, or a term, e + f x)
     u = radicand_element(w, xk)
-    (u !== nothing && isone(u.den) && degree(u.num) == 1) || return nothing
-    k = u.num.c[2] / u.den.c[1]
-    sw, cw = mk(bd, :sin, w), mk(bd, :cos, w)
-    h = SymExp((r.r - 1) / 2, Any[mk(bd, :*, bd.lift(1 // 2), t) for t in r.ts])   # (r - 1)/2
-    isone(k) || push!(cs, cterm(bd, inv(k)))
-    if symbolic(h) || !isone(denominator(h.r))                                       # cos^(r-1)/(cos²)^((r-1)/2)
-        push!(cs, mk(bd, :/, mk(bd, :^, cw, exp_term(bd, SymExp(r.r - 1, r.ts))),
-                     mk(bd, :^, mk(bd, :^, cw, bd.lift(2)), exp_term(bd, h))))
+    kq = (u !== nothing && isone(u.den) && degree(u.num) == 1) ? u.num.c[2] / u.den.c[1] : nothing
+    kt = nothing
+    if kq === nothing
+        pw = poly_parts(bd, w, xk)
+        (pw !== nothing && maximum(keys(pw)) == 1 && haskey(pw, 1)) || return nothing
+        kt = pw[1]
     end
-    bu = Builder(bd.build, bd.lift, sw, bd.consts)
-    binomial_answer(bu, f, cs, p, h, bd.lift(1), bd.lift(-1), 2)
+    for (a, b, fa, fb, sg) in ((p, r, :sin, :cos, 1), (r, p, :cos, :sin, -1))
+        sa, ca = mk(bd, fa, w), mk(bd, fb, w)
+        h = SymExp((b.r - 1) / 2, Any[mk(bd, :*, bd.lift(1 // 2), t) for t in b.ts])
+        cs2 = Any[cs...]
+        if kq !== nothing
+            isone(sg * kq) || push!(cs2, cterm(bd, inv(sg * kq)))
+        else
+            push!(cs2, mk(bd, :/, bd.lift(sg), kt))
+        end
+        if symbolic(h) || !isone(denominator(h.r))
+            push!(cs2, mk(bd, :/, mk(bd, :^, ca, exp_term(bd, SymExp(b.r - 1, b.ts))),
+                          mk(bd, :^, mk(bd, :^, ca, bd.lift(2)), exp_term(bd, h))))
+        end
+        bu = Builder(bd.build, bd.lift, sa, bd.consts)
+        G = binomial_answer(bu, f, cs2, SymExp(a.r, copy(a.ts)), h, bd.lift(1), bd.lift(-1), 2)
+        G === nothing || return G
+    end
+    nothing
 end
 
 # ∫ c P(x) A^p C^q, A = a + b x, C = c + d x, p and q not integers (one at least symbolic), P a polynomial (the other
@@ -477,4 +508,114 @@ function merge_conjugate_bases(bd::Builder, bases, xk::String)
         end
     end
     filter(((B, q),) -> symbolic(q) || !iszero(q.r), out)
+end
+
+# step HS, other trigonometric factors of one argument w as sinᵖ cosʳ monomials (Rubi 4.x with symbolic exponents):
+#  * tan, cot, sec, csc to any power: (1, -1), (-1, 1), (0, -1), (-1, 0) in (p, r);
+#  * a power of a product (d sin w)^m, (b cos^m w)^n, (b tan⁴ w)^p: its trigonometric part, times the ratio of the
+#    factor to that monomial, constant on each interval between zeros of sin w and cos w (as (c x)^m above);
+#  * a sum of such monomials (A + B cos w + C cos² w, (a + b sin w)², a sin w + b tan w) to a nonnegative integer
+#    power: expanded.
+# Then term by term: sincos_answer for a term with a symbolic or fractional exponent, risch_integrate for the others
+# (samples 1303, 1305, 1307, 1388, 1541, 1617, 1745, 1746, 1892, 1919, 1952, 2082, ...). Nothing otherwise.
+const TM_INC = Dict(:sin => (1, 0), :cos => (0, 1), :tan => (1, -1), :cot => (-1, 1), :sec => (0, -1), :csc => (-1, 0))
+function try_trig_monomials(f, x; build = nothing, lift = nothing, verify::Bool = true)
+    @nospecialize f x
+    xk = string(x)
+    bd = Builder(build === nothing ? auto_build(f, x) : build, lift === nothing ? auto_lift(f, x) : lift, x)
+    w = nothing
+    trigw(t) = safe_iscall(t) && opname(operation(t)) in keys(TM_INC) && length(arguments(t)) == 1 &&
+               depends_on(arguments(t)[1], xk) && (w === nothing ? (w = arguments(t)[1]; true) : string(arguments(t)[1]) == string(w))
+    sx(q::SymExp) = SymExp(q.r, copy(q.ts))
+    scale(q::SymExp, E) = (r = leaf_rational(E); r !== nothing ? SymExp(q.r * Q(r), Any[mk(bd, :*, cterm(bd, Q(r)), t) for t in q.ts]) :
+                           SymExp(Q(0), Any[iszero(q.r) ? nothing : mk(bd, :*, cterm(bd, q.r), E), (mk(bd, :*, t, E) for t in q.ts)...]))
+    clean(q::SymExp) = SymExp(q.r, Any[t for t in q.ts if t !== nothing])
+    addq(a::SymExp, b::SymExp) = SymExp(a.r + b.r, Any[a.ts..., b.ts...])
+    # a monomial c·sinᵖ cosʳ (exponents integer-valued in a product of factors): (c, p, r) or nothing
+    function mono(t)
+        c, p, r = Any[], SymExp(Q(0), Any[]), SymExp(Q(0), Any[])
+        for (u, e) in product_factors!(Any[], t, 1)
+            if !depends_on(u, xk)
+                push!(c, e == 1 ? u : mk(bd, :^, u, bd.lift(e)))
+                continue
+            end
+            base, E = u, nothing
+            if safe_iscall(u) && opname(operation(u)) === :^ && length(arguments(u)) == 2 && !depends_on(arguments(u)[2], xk)
+                base, E = arguments(u)
+            end
+            trigw(base) || return nothing
+            ip, ir = TM_INC[opname(operation(base))]
+            Ee = E === nothing ? bd.lift(e) : (e == 1 ? E : mk(bd, :*, bd.lift(e), E))
+            p = addq(p, clean(scale(SymExp(Q(ip), Any[]), Ee)))
+            r = addq(r, clean(scale(SymExp(Q(ir), Any[]), Ee)))
+        end
+        (isempty(c) ? bd.lift(1) : length(c) == 1 ? c[1] : mk(bd, :*, c...), p, r)
+    end
+    sincos(p::SymExp, r::SymExp) = mk(bd, :*, mk(bd, :^, mk(bd, :sin, w), exp_term(bd, p)), mk(bd, :^, mk(bd, :cos, w), exp_term(bd, r)))
+    terms = Any[(bd.lift(1), SymExp(Q(0), Any[]), SymExp(Q(0), Any[]))]   # (c, p, r)
+    ratios = Any[]
+    mulby(ms) = (terms = Any[(mk(bd, :*, c1, c2), addq(p1, p2), addq(r1, r2)) for (c1, p1, r1) in terms for (c2, p2, r2) in ms])
+    for (t, e) in product_factors!(Any[], f, 1)
+        if !depends_on(t, xk)
+            mulby(Any[(e == 1 ? t : mk(bd, :^, t, bd.lift(e)), SymExp(Q(0), Any[]), SymExp(Q(0), Any[]))])
+            continue
+        end
+        base, E = t, nothing
+        if safe_iscall(t) && opname(operation(t)) === :^ && length(arguments(t)) == 2 && !depends_on(arguments(t)[2], xk)
+            base, E = arguments(t)
+        end
+        issum = safe_iscall(base) && opname(operation(base)) in (:+, :-)
+        if issum
+            (E === nothing && e >= 1) || (E !== nothing && (r = leaf_rational(E); r !== nothing && isinteger(r) && r * e >= 1)) || return nothing
+            k = E === nothing ? e : Int(leaf_rational(E) * e)
+            args = opname(operation(base)) === :+ ? arguments(base) :
+                   length(arguments(base)) == 2 ? Any[arguments(base)[1], mk(bd, :*, bd.lift(-1), arguments(base)[2])] : nothing
+            args === nothing && return nothing
+            ms = Any[]
+            for a in args
+                m = mono(a)
+                m === nothing && return nothing
+                push!(ms, m)
+            end
+            for _ in 1:k
+                mulby(ms)
+            end
+            continue
+        end
+        m = mono(base)
+        m === nothing && return nothing
+        c, p, r = m
+        if E === nothing
+            mulby(Any[(e == 1 ? c : mk(bd, :^, c, bd.lift(e)), scale(p, bd.lift(e)) |> clean, scale(r, bd.lift(e)) |> clean)])
+        else
+            Ee = e == 1 ? E : mk(bd, :*, bd.lift(e), E)
+            pE, rE = clean(scale(p, Ee)), clean(scale(r, Ee))
+            # (the factor over its monomial: locally constant)
+            simple = (leaf_rational(c) !== nothing && isone(leaf_rational(c))) && safe_iscall(base) &&
+                     opname(operation(base)) in (:sin, :cos)
+            simple || push!(ratios, mk(bd, :/, e == 1 ? t : mk(bd, :^, t, bd.lift(e)), sincos(pE, rE)))
+            mulby(Any[(bd.lift(1), pE, rE)])
+        end
+    end
+    w === nothing && return nothing
+    any(((_, p, r),) -> symbolic(p) || symbolic(r) || !isinteger(p.r) || !isinteger(r.r), terms) || return nothing
+    length(terms) <= 12 || return nothing
+    Gs = Any[]
+    for (c, p, r) in terms
+        if symbolic(p) || symbolic(r) || !isinteger(p.r) || !isinteger(r.r)
+            G = sincos_answer(bd, f, Any[c], p, r, w, xk)
+        else
+            G = try
+                risch_integrate(mk(bd, :*, c, sincos(p, r)), x; build = build, lift = lift, verify = verify)
+            catch err
+                (err isa NotElementary || err isa RischNotImplemented) || rethrow()
+                nothing
+            end
+            G isa IntegralWithRootSums && (G = nothing)
+        end
+        G === nothing && return nothing
+        push!(Gs, G)
+    end
+    G = length(Gs) == 1 ? Gs[1] : mk(bd, :+, Gs...)
+    isempty(ratios) ? G : mk(bd, :*, ratios..., G)
 end

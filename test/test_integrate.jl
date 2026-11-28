@@ -5344,3 +5344,40 @@ end
     end
     Risch.HYP_ANSWERS[] = hyp
 end
+
+# step HS for trigonometric factors of one argument as sinᵖ cosʳ monomials: tan, cot, sec, csc, (d sin w)^m with the
+# locally constant ratio, sums of monomials expanded, v = cos w when u = sin w gives a degenerate ₂F₁, a symbolic
+# coefficient of x in w, and after step TQ's refusal in t = tan w (samples 1303, 1305, 1307, 1388, 1541, 1617, 1745,
+# 1746, 1892, 1919, 1952, 2082, 2207)
+@testset "Step HS: tan, cot, sec, csc and sums as sinᵖ cosʳ" begin
+    hyp = Risch.HYP_ANSWERS[]
+    Risch.HYP_ANSWERS[] = true
+    build(op, args...) = Expr(:call, op isa Symbol ? op : nameof(op), args...)
+    vals = Dict(:a => 1.13, :b => 0.7, :c => 0.6, :d => 1.3, :e => 0.9, :f => 1.1, :m => 0.37, :n => 0.61, :p => 0.43,
+                :A => 0.55, :B => 0.45, :C => 0.85)
+    trig = Dict(:sec => z -> 1 / cos(z), :csc => z -> 1 / sin(z), :cot => z -> cos(z) / sin(z), :_₂F₁ => Risch._₂F₁)
+    function ev(t, x0)
+        t isa Symbol && return t === :x ? complex(x0) : complex(vals[t])
+        t isa Number && return t
+        fn = get(() -> Core.eval(Main, t.args[1]), trig, t.args[1])
+        fn((ev(s, x0) for s in t.args[2:end])...)
+    end
+    for g in (:(sec(e + f * x) ^ 2 / (b * sin(e + f * x)) ^ (1 / 3)), :(sec(a + b * x) ^ 4 * (c * sin(a + b * x)) ^ m),
+              :((d * cos(a + b * x)) ^ n * csc(a + b * x) ^ 2), :((d * sin(e + f * x)) ^ m * (a + b * sin(e + f * x)) ^ 2),
+              :((b * cos(c + d * x) ^ m) ^ n), :((b * cos(c + d * x)) ^ n * (A + B * cos(c + d * x)) * sec(c + d * x) ^ 2),
+              :((a * sin(e + f * x)) ^ m * (b * tan(e + f * x)) ^ n), :(cot(e + f * x) ^ m * tan(e + f * x) ^ n),
+              :(cot(e + f * x) ^ 4 * (b * csc(e + f * x)) ^ m), :((b * tan(e + f * x) ^ 4) ^ p),
+              :((d * cot(e + f * x)) ^ n * sin(e + f * x) ^ 4), :((d * cot(e + f * x)) ^ n * csc(e + f * x)),
+              :(1 / (c * sec(a + b * x)) ^ (4 / 3)), :((b * sec(c + d * x)) ^ n * (A + B * sec(c + d * x) + C * sec(c + d * x) ^ 2)),
+              :(cos(c + d * x) ^ m * (a * sin(c + d * x) + b * tan(c + d * x)) ^ 2), :(csc(c + d * x) ^ 3 * (b * cos(c + d * x)) ^ n))
+        t = @elapsed F = Risch.risch_integrate(g, :x; build = build, lift = identity)
+        @test t < 60
+        @test occursin("_₂F₁", string(F))
+        for x0 in (0.2, 0.35, 0.5)
+            v = ev(g, x0)
+            d = (ev(F, x0 + 1e-6) - ev(F, x0 - 1e-6)) / 2e-6
+            @test abs(d - v) <= 1e-6 * max(1, abs(v))
+        end
+    end
+    Risch.HYP_ANSWERS[] = hyp
+end
