@@ -329,10 +329,10 @@ end
 # a nonpositive integer. Nothing otherwise.
 function two_linear_answer(bd::Builder, f, cs, m::SymExp, bases, xk::String)
     nonint(q::SymExp) = symbolic(q) || !isinteger(q.r)
-    lins = Tuple{Any,Any,Any,SymExp}[]                 # (base, a, b, exponent)
+    linfs = Tuple{Any,Any,Any,SymExp}[]                 # (base, a, b, exponent)
     polys = Any[]                                       # (Dict, exponent k ≥ 0)
     if nonint(m)
-        push!(lins, (bd.x, bd.lift(0), bd.lift(1), m))
+        push!(linfs, (bd.x, bd.lift(0), bd.lift(1), m))
     elseif m.r < 0
         return nothing
     elseif m.r > 0
@@ -343,20 +343,20 @@ function two_linear_answer(bd::Builder, f, cs, m::SymExp, bases, xk::String)
         P === nothing && return nothing
         if nonint(q) || (q.r < 0 && maximum(keys(P)) == 1)     # ((a - b x)^(-2) beside (a + b x)^(m - 2), sample 709)
             (maximum(keys(P)) == 1 && haskey(P, 1)) || return nothing
-            push!(lins, (B, get(P, 0, bd.lift(0)), P[1], q))
+            push!(linfs, (B, get(P, 0, bd.lift(0)), P[1], q))
         else
             q.r >= 0 || return nothing
             push!(polys, (P, Int(q.r)))
         end
     end
-    length(lins) == 2 || return nothing
-    any(l -> symbolic(l[4]), lins) || return nothing
+    length(linfs) == 2 || return nothing
+    any(l -> symbolic(l[4]), linfs) || return nothing
     z0 = bd.lift(0)
-    padd(P, k, t) = (P[k] = haskey(P, k) ? mk(bd, :+, P[k], t) : t)
+    addterm!(P, k, t) = (P[k] = haskey(P, k) ? mk(bd, :+, P[k], t) : t)
     function pmul(P1, P2)
         R = Dict{Int,Any}()
         for (i, c1) in P1, (j, c2) in P2
-            padd(R, i + j, mk(bd, :*, c1, c2))
+            addterm!(R, i + j, mk(bd, :*, c1, c2))
         end
         R
     end
@@ -367,17 +367,17 @@ function two_linear_answer(bd::Builder, f, cs, m::SymExp, bases, xk::String)
     deg = maximum(keys(P))
     # A: the factor whose exponent + k + 1 cannot be a nonpositive integer for k = 0..deg
     bad(q::SymExp) = !symbolic(q) && any(k -> isinteger(q.r + k + 1) && q.r + k + 1 <= 0, 0:deg)
-    iA = bad(lins[1][4]) ? 2 : 1
-    bad(lins[iA][4]) && return nothing
-    A, a, b, p = lins[iA]
-    C, c, d, q = lins[3 - iA]
+    iA = bad(linfs[1][4]) ? 2 : 1
+    bad(linfs[iA][4]) && return nothing
+    A, a, b, p = linfs[iA]
+    C, c, d, q = linfs[3 - iA]
     # P(x) with x = (A - a)/b: πₖ = Σ_j p_j b^(-j) C(j, k) (-a)^(j-k)
     πs = Dict{Int,Any}()
     for (j, pj) in P, k in 0:j
         t = mk(bd, :*, pj, cterm(bd, Q(binomial(j, k))))
         j > 0 && (t = mk(bd, :*, t, mk(bd, :^, b, bd.lift(-j))))
         j - k > 0 && (t = mk(bd, :*, t, mk(bd, :^, mk(bd, :*, bd.lift(-1), a), bd.lift(j - k))))
-        padd(πs, k, t)
+        addterm!(πs, k, t)
     end
     Δ = mk(bd, :+, mk(bd, :*, b, c), mk(bd, :*, bd.lift(-1), a, d))         # b c - a d
     qt = exp_term(bd, q)
