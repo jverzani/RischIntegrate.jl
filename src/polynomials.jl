@@ -126,6 +126,7 @@ end
 Base.gcd(a::UPoly{T}, b::UPoly{T}) where {T} = euclid_gcd(a, b)
 function euclid_gcd(a::UPoly{T}, b::UPoly{T}) where {T}
     while !iszero(b)
+        check_deadline()                                # (`timeout`: a gcd over a field of parameters can take minutes)
         a, b = b, monic(rem(a, b))
     end
     monic(a)
@@ -182,6 +183,7 @@ function resultant(a::UPoly{T}, b::UPoly{T}) where {T}
     da, db = degree(a), degree(b)
     db == 0 && return lc(b)^da
     da == 0 && return lc(a)^db
+    check_deadline()
     r = rem(a, b)
     iszero(r) && return zero(T)
     dr = degree(r)

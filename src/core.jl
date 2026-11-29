@@ -86,3 +86,15 @@ struct NotElementary <: Exception
     msg::String
 end
 Base.showerror(io::IO, e::NotElementary) = print(io, "NotElementary: no elementary antiderivative: ", e.msg)
+
+"""
+    TimedOut
+
+The call ran past its `timeout` (see [`risch_integrate`](@ref)): no answer, and no decision whether the integral is
+elementary, as for [`RischNotImplemented`](@ref). Not a subtype of `NotElementary` or `RischNotImplemented`, so no
+step reads it as a refusal and tries another route: it ends the whole call. `limit` is the timeout in seconds.
+"""
+struct TimedOut <: Exception
+    limit::Float64
+end
+Base.showerror(io::IO, e::TimedOut) = print(io, "TimedOut: no answer within the time limit of ", e.limit, " s")

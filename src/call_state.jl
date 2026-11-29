@@ -58,9 +58,11 @@ mutable struct CallState
     wide_consts::Bool            # the retry with MAX_CONSTS_WIDE constants, after step LK has failed
     sq_active::Bool              # step SQ: w = √(a + b A), A = log, asin, acos, asinh, acosh, W
     an_active::Bool              # step AN: the arguments of exp, sin, cos, b^u normalized
+    deadline::Float64            # `timeout`: time() past which the call throws TimedOut (Inf: none)
+    limit::Float64               # the timeout itself, for the TimedOut message
 end
 CallState() = CallState(false, false, false, false, 0, false, false, 0, 0, false, 0, false, false, false, false, false,
-                        false, 0, false, false, false, 0, false, false, false, false, false, 0, 0, 0, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false)
+                        false, 0, false, false, false, 0, false, false, false, false, false, 0, 0, 0, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, Inf, Inf)
 
 const CALL_STATE = Base.ScopedValues.ScopedValue{Union{Nothing,CallState}}(nothing)
 const DIRECT_STATE = CallState()                         # outside any risch_integrate call
@@ -111,6 +113,15 @@ const LG_MOBIUS = StateField{:lg_mobius}()
 const WIDE_CONSTS = StateField{:wide_consts}()
 const SQ_ACTIVE = StateField{:sq_active}()
 const AN_ACTIVE = StateField{:an_active}()
+
+# the deadline of the call in progress (the outermost risch_integrate's `timeout`): a TimedOut past it. Called at
+# the entry of every risch_integrate (each step's nested integrals) and in the loops of the Risch structure and the
+# substitution searches; one comparison with time() (~20 ns)
+@inline function check_deadline()
+    s = call_state()
+    s.deadline < Inf && time() > s.deadline && throw(TimedOut(s.limit))
+    nothing
+end
 const PARTS = StateField{:parts}()
 const AH_ACTIVE = StateField{:ah_active}()
 const NE_ACTIVE = StateField{:ne_active}()

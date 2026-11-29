@@ -5381,3 +5381,36 @@ end
     end
     Risch.HYP_ANSWERS[] = hyp
 end
+
+# `timeout`: a deadline for the whole call, checked at every risch_integrate and in the gcd and resultant loops;
+# TimedOut is neither NotElementary nor RischNotImplemented (SymJIntegrate reads NotElementary as a proof), and the
+# state of a timed-out call is the call's own (the next call is unaffected)
+@testset "timeout: TimedOut, not NotElementary" begin
+    build(op, args...) = Expr(:call, op isa Symbol ? op : nameof(op), args...)
+    @test TimedOut <: Exception
+    @test !(TimedOut <: Risch.NotElementary) && !(TimedOut <: Risch.RischNotImplemented)
+    @test occursin("time limit of 1.5 s", sprint(showerror, TimedOut(1.5)))
+    @test any(m -> :timeout in Base.kwarg_decl(m), methods(Risch.risch_integrate))
+    # a call that would run for minutes (sample 1414; 2132's one gcd ran 55 s past a 2 s limit before the loop checks)
+    for g in (:(1 / ((a + b * sin(e + f * x)) ^ (3 / 2) * (c + d * sin(e + f * x)) ^ (5 / 2))),
+              :(cos(c + d * x) ^ (3 / 2) * (a + b * sec(c + d * x)) ^ 4 * (A + B * sec(c + d * x) + C * sec(c + d * x) ^ 2)))
+        t = @elapsed r = try Risch.risch_integrate(g, :x; build = build, lift = identity, timeout = 1.0) catch e; e end
+        @test r isa TimedOut
+        @test t < 20                                    # (1 s, and one step that is not divided, compilation included)
+    end
+    # the next call, and a fast call with a limit, answer as before; so does integrate with a limit
+    @test string(Risch.risch_integrate(:(x * exp(x)), :x; build = build, lift = identity)) ==
+          string(Risch.risch_integrate(:(x * exp(x)), :x; build = build, lift = identity, timeout = 30))
+    @test Risch.integrate(:(x * exp(x)), :x; build = build, lift = identity, timeout = 30.0) !== nothing
+    @test_throws TimedOut Risch.risch_integrate(:(x * exp(x)), :x; build = build, lift = identity, timeout = 0)
+    @test_throws ArgumentError Risch.risch_integrate(:(x * exp(x)), :x; timeout = -1)
+    @test_throws ArgumentError Risch.risch_integrate(:(x * exp(x)), :x; timeout = NaN)
+    # NotElementary still decided within a limit
+    @test_throws Risch.NotElementary Risch.risch_integrate(:(exp(x) / log(x) ^ 2), :x; build = build, lift = identity, timeout = 60)
+    # concurrent calls: each task its own deadline
+    t1 = Threads.@spawn try Risch.risch_integrate(:(1 / ((a + b * sin(e + f * x)) ^ (3 / 2) * (c + d * sin(e + f * x)) ^ (5 / 2))), :x;
+                                                  build = build, lift = identity, timeout = 1.0) catch e; e end
+    t2 = Threads.@spawn Risch.risch_integrate(:(x ^ 2 * sin(x)), :x; build = build, lift = identity)
+    @test fetch(t1) isa TimedOut
+    @test !(fetch(t2) isa Exception)
+end
