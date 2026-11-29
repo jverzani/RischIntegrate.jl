@@ -9,5 +9,6 @@ RischIntegrate.RootSum
 RischIntegrate.TermRootSum
 RischIntegrate.NotElementary
 RischIntegrate.RischNotImplemented
+RischIntegrate.TimedOut
 RischIntegrate.RischError
 ```

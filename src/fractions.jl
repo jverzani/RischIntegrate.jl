@@ -85,6 +85,7 @@ end
 function guarded_gcd(a::UPoly{T}, b::UPoly{T}) where {T<:Frac}
     K = cf_maxlev(a, b)                                 # (over CF: the constants counted as the nested types would)
     while !iszero(b)
+        check_deadline()
         r = monic(rem(a, b))
         nleaves_k(r, K) > 2 * max(nleaves_k(a, K), nleaves_k(b, K)) && return ff_gcd(a, b)
         a, b = b, r
@@ -208,6 +209,7 @@ function prem(a::UPoly{T}, b::UPoly{T}) where {T}
     e = degree(a) - db + 1
     r = a
     while !iszero(r) && degree(r) >= db
+        check_deadline()                                # (one step over a field of parameters: seconds, sample 2132)
         t = UPoly{T}([fill(zero(T), degree(r) - db); lc(r)])
         r = scale(lb, r) - t * b
         e -= 1
@@ -226,6 +228,7 @@ function ff_gcd(a::UPoly{T}, b::UPoly{T}) where {T<:Frac}
     degree(a) < degree(b) && ((a, b) = (b, a))
     g = h = one(T)
     while true
+        check_deadline()
         δ = degree(a) - degree(b)
         r = prem(a, b)
         iszero(r) && return monic(b)
@@ -248,6 +251,7 @@ function ff_resultant(a::UPoly{T}, b::UPoly{T}) where {T}
     degree(b) == 0 && return lc(b)^degree(a)
     g = h = one(T)
     while degree(b) > 0
+        check_deadline()
         δ = degree(a) - degree(b)
         isodd(degree(a)) && isodd(degree(b)) && (s = -s)
         r = prem(a, b)

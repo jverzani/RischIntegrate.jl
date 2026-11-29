@@ -201,6 +201,15 @@ catch e
 end
 ```
 
+A time limit in seconds, `timeout`, ends a long call with [`TimedOut`](@ref RischIntegrate.TimedOut): no answer and
+no decision, as for `RischNotImplemented`. It covers the whole call, the answer's check included, and may be passed
+to `integrate` or `risch_integrate`. The call can overrun it by the length of one step that is not divided further
+(rarely more than a few seconds), and the time includes compilation, so the first calls of a session are slow:
+
+```julia
+integrate(f, x; timeout = 10)       # an answer, NotElementary, RischNotImplemented, or TimedOut after about 10 s
+```
+
 ## Non-elementary algebraic integrals: ₂F₁
 
 For a radical of a binomial `α + βxⁿ` (`α > 0`), the part of a non-elementary integral that is left after

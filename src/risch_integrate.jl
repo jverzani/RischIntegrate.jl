@@ -2,12 +2,18 @@
 # Public API
 # ---------------------------------------------------------------------------
 """
-    risch_integrate(f, x; build = nothing, lift = nothing, verify = true, signs = (), sign = nothing)
+    risch_integrate(f, x; build = nothing, lift = nothing, verify = true, signs = (), sign = nothing, timeout = Inf)
 
 The antiderivative of the term `f` in the variable `x` (the function behind [`integrate`](@ref)).
 `build` and `lift` control how the answer is built as a term; `verify = false` skips the final
 check of the answer by differentiation (every answer is checked by default). Returns a term, or an
 [`IntegralWithRootSums`](@ref); throws [`NotElementary`](@ref) or [`RischNotImplemented`](@ref).
+
+`timeout` (seconds) limits the whole call, the answer's check and every retry and nested integral included; past
+it the call throws [`TimedOut`](@ref), which (like `RischNotImplemented`) means no answer and no decision, never
+`NotElementary`. The deadline is checked between steps and in the polynomial gcd and resultant loops, so a call can
+run past it by the length of one step that cannot be divided (rarely more than a few seconds over a field of several
+parameters). The time includes compilation: the first calls in a session, or the first on a new route, are slow.
 
 Some forms depend on the sign of an expression in the parameters (symbols other than `x`): `atan`
 or `log`, which square root. Signs can be given, as in GruntzLimit, by `signs`: pairs `c => s`, with
@@ -29,11 +35,23 @@ risch_integrate(:(1/(x^2 + a)), :x; signs = Dict(:a => :negative))
 ```
 """
 Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize(x); build = nothing, lift = nothing,
-                                                  verify::Bool = true, signs = (), sign = nothing)
-    # the outermost call: a state of its own (concurrent calls, SymPy #10450)
+                                                  verify::Bool = true, signs = (), sign = nothing, timeout::Real = Inf)
+    # the outermost call: a state of its own (concurrent calls, SymPy #10450), with the deadline of `timeout`
+    # (a nested call's `timeout` is ignored: it runs in the time that remains)
     # (and its answer's radicals of u² - 1 for acosh(u) written as √(u - 1) √(u + 1), step AB)
-    CALL_STATE[] === nothing && return in_call_state(() -> acosh_branch_radicals(f,
-        risch_integrate(f, x; build = build, lift = lift, verify = verify, signs = signs, sign = sign), x, build, lift))
+    if CALL_STATE[] === nothing
+        (timeout isa Real && !isnan(timeout) && timeout >= 0) ||
+            throw(ArgumentError("risch_integrate: timeout must be a nonnegative number of seconds, got $timeout"))
+        return in_call_state() do
+            s = call_state()
+            s.limit = Float64(timeout)
+            # (in ns from now, on the monotonic clock; a limit beyond ~570 years is none)
+            s.deadline = (isfinite(timeout) && timeout < 1.8e10) ? time_ns() + round(UInt64, 1e9 * Float64(timeout)) : typemax(UInt64)
+            acosh_branch_radicals(f, risch_integrate(f, x; build = build, lift = lift, verify = verify, signs = signs,
+                                                     sign = sign), x, build, lift)
+        end
+    end
+    check_deadline()
     if !isempty(signs)                                                 # step SO
         F = SignFacts(signs)
         g = sign === nothing ? (p -> facts_sign(F, p)) : (p -> (s = sign(p); s === nothing ? facts_sign(F, p) : s))

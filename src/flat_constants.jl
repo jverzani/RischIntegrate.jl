@@ -168,6 +168,7 @@ function nleaves_nested(p::UPoly{<:CF})
 end
 function guarded_gcd(a::UPoly{CF{B}}, b::UPoly{CF{B}}) where {B}
     while !iszero(b)
+        check_deadline()
         r = monic(rem(a, b))
         nleaves_nested(r) > 2 * max(nleaves_nested(a), nleaves_nested(b)) && return ff_gcd(a, b)
         a, b = b, r
@@ -183,6 +184,7 @@ function ff_gcd(a::UPoly{T}, b::UPoly{T}) where {T<:CF}
     degree(a) < degree(b) && ((a, b) = (b, a))
     g = h = one(T)
     while true
+        check_deadline()                                # (`timeout`: sample 2132's one gcd ran 55 s)
         δ = degree(a) - degree(b)
         r = prem(a, b)
         iszero(r) && return monic(b)
