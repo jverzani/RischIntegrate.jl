@@ -64,6 +64,7 @@ function erf_inputs_expr(fe, xs::Symbol; verify::Bool = true)
     # u′: a constant for u = a x + b (Q = u/a for A = 1), else its derivative (erfi(d (a + b log(c xⁿ))), sample 2931)
     Tu, eu = tw(u, xk)
     lin = Tu !== nothing && isempty(Tu.levels) && degree(eu.den) == 0 && degree(eu.num) == 1
+    upoly = Tu !== nothing && isempty(Tu.levels) && degree(eu.den) == 0
     if lin
         a = ct(Tu, eu.num.c[2] / eu.den.c[1], xs)
         b0 = ct(Tu, eu.num.c[1] / eu.den.c[1], xs)
@@ -164,6 +165,10 @@ function erf_inputs_expr(fe, xs::Symbol; verify::Bool = true)
             Ae = isempty(A) ? 1 : length(A) == 1 ? A[1] : Expr(:call, :*, A...)
             Q = (isempty(A) && lin) ? (leaf_rational(b0) == 0 ? xs : :($u / $a)) : isempty(A) ? xs : integ(Ae, xs)
             Q === nothing && return nothing
+            # (Q itself a special function and u not a polynomial in x: the second integral, a special function times
+            # F′(u) u′ with a radical, ∫ C(√(2/π) x) sin(1 - x²) x/√(1 - x²) for cos(x²) S(√(2/π) √(1 - x²)) of SymJ's
+            # double integral of sin(x² + a²) over the disc, took every route for 40-585 s to refuse; refused here)
+            (!upoly && ef_special(Q)) && return nothing
             Fk = k == 1 ? Fu : :($Fu ^ $k)
             Fk1 = k == 1 ? 1 : k == 2 ? Fu : :($Fu ^ $(k - 1))
             H = integ(:($k * $Q * $Fk1 * $D), xs)
@@ -188,3 +193,8 @@ function expand_sum_once(t)
     rest = Any[v for (i, v) in enumerate(t.args[2:end]) if i != j]
     Expr(:call, :+, (Expr(:call, :*, rest..., v) for v in s.args[2:end])...)
 end
+
+# a special function (not elementary) in the Expr t
+const EF_SPECIAL = (:erf, :erfi, :erfc, :expinti, :Ei, :sinint, :cosint, :sinhint, :coshint, :Si, :Ci, :Shi, :Chi,
+                    :FresnelS, :FresnelC, :fresnels, :fresnelc, :polylog, :li2, :_₂F₁, :gamma, :clausen, :clausen2)
+ef_special(t) = t isa Expr && ((t.head === :call && t.args[1] in EF_SPECIAL) || any(ef_special, t.args))
