@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Usage — RischIntegrate.jl</title>
-  <link rel="stylesheet" href="../assets/materialdocs.css?v=21517d56">
+  <link rel="stylesheet" href="../assets/materialdocs.css?v=fba356d3">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <meta name="title" content="Usage — RischIntegrate.jl">
   <meta property="og:title" content="Usage — RischIntegrate.jl">
@@ -280,6 +280,11 @@ end</code></pre>
 \[ - \frac{1}{2} \mathrm{erfi}\left( \sqrt{\log\left( x \right)} \right) \sqrt{\pi} + \sqrt{\log\left( x \right)} x\]
 </div>
 </div>
+<p>A time limit in seconds, <code class="md-code-inline">timeout</code>, ends a long call with <a href="../reference/#RischIntegrate.TimedOut"><code class="md-code-inline">TimedOut</code></a>: no answer and no decision, as for <code class="md-code-inline">RischNotImplemented</code>. It covers the whole call, the answer&#39;s check included, and may be passed to <code class="md-code-inline">integrate</code> or <code class="md-code-inline">risch_integrate</code>. The call can overrun it by the length of one step that is not divided further (rarely more than a few seconds), and the time includes compilation, so the first calls of a session are slow:</p>
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">integrate(f, x; timeout = 10)       # an answer, NotElementary, RischNotImplemented, or TimedOut after about 10 s</code></pre>
+</div>
 <h2 id="Non-elementary-algebraic-integrals:-F" class="md-heading">Non-elementary algebraic integrals: ₂F₁<a href="#Non-elementary-algebraic-integrals:-F" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
 <p>For a radical of a binomial <code class="md-code-inline">α + βxⁿ</code> (<code class="md-code-inline">α &gt; 0</code>), the part of a non-elementary integral that is left after the algebraic and logarithmic parts is written with Gauss&#39;s hypergeometric function (<code class="md-code-inline">HypergeometricFunctions._₂F₁</code>), as Rubi does: <code class="md-code-inline">∫ xᵐ(α + βxⁿ)^q dx = α^q x^(m+1)/(m+1) ₂F₁(-q, (m+1)/n; (m+1)/n + 1; -βxⁿ/α)</code>. The answer is an <code class="md-code-inline">IntegralWithRootSums</code> (the ₂F₁ terms are evaluated numerically):</p>
 <div class="md-multi-output">
@@ -358,6 +363,6 @@ document.querySelectorAll('.md-math').forEach(function (el) {
 });</script>
   <script src="../siteinfo.js"></script>
   <script src="../../versions.js"></script>
-  <script src="../assets/materialdocs.js?v=21517d56"></script>
+  <script src="../assets/materialdocs.js?v=fba356d3"></script>
 </body>
 </html>
