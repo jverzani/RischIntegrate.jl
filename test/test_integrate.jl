@@ -5394,9 +5394,14 @@ end
     # a call that would run for minutes (sample 1414; 2132's one gcd ran 55 s past a 2 s limit before the loop checks)
     for g in (:(1 / ((a + b * sin(e + f * x)) ^ (3 / 2) * (c + d * sin(e + f * x)) ^ (5 / 2))),
               :(cos(c + d * x) ^ (3 / 2) * (a + b * sec(c + d * x)) ^ 4 * (A + B * sec(c + d * x) + C * sec(c + d * x) ^ 2)))
+        # (the first call compiles its routes, and compilation counts toward the limit and is not interrupted: 21.7 s on
+        # CI's macOS runner; without a limit these run past 120 s. The second call, compiled, stops near the limit)
         t = @elapsed r = try Risch.risch_integrate(g, :x; build = build, lift = identity, timeout = 1.0) catch e; e end
         @test r isa TimedOut
-        @test t < 20                                    # (1 s, and one step that is not divided, compilation included)
+        @test t < 120
+        t = @elapsed r = try Risch.risch_integrate(g, :x; build = build, lift = identity, timeout = 1.0) catch e; e end
+        @test r isa TimedOut
+        @test t < 15                                    # (1 s, and one step that is not divided: 3.5 s at most locally)
     end
     # the next call, and a fast call with a limit, answer as before; so does integrate with a limit
     @test string(Risch.risch_integrate(:(x * exp(x)), :x; build = build, lift = identity)) ==
