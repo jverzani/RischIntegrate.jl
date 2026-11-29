@@ -5225,6 +5225,18 @@ end
     end
 end
 
+# step EF's by parts refused when Q = ∫ A is itself a special function and u is not a polynomial: the second integral
+# (a Fresnel integral times F′(u) u′ with a radical) took every route for 40-585 s before RischNotImplemented, in SymJ's
+# double integral of sin(x² + a²) over the unit disc (SymJIntegrate's report; 24 s with v1.5.1, 15 min on main)
+@testset "Step EF: an early refusal for a special Q beside a radical u" begin
+    build(op, args...) = Expr(:call, op isa Symbol ? op : nameof(op), args...)
+    g = :(cos(x ^ 2) * fresnels(sqrt(2) * sqrt(1 - x ^ 2) / sqrt(π)) + fresnelc(sqrt(2) * sqrt(1 - x ^ 2) / sqrt(π)) * sin(x ^ 2))
+    try Risch.risch_integrate(g, :x; build = build, lift = identity) catch end      # (compiled)
+    t = @elapsed r = try Risch.risch_integrate(g, :x; build = build, lift = identity) catch e; e end
+    @test r isa Risch.RischNotImplemented
+    @test t < 20                                        # (1.2 s locally, 36 s before)
+end
+
 # step SQ with w = A for a negative integer power of a + b A (or A in a denominator): Ei, Shi, Chi, Si, Ci in w
 # (samples 1187, 2346, 2681, 2697, 2705, 2719, 2747, 2749)
 @testset "Step SQ: negative powers of a + b A (Ei, Shi, Chi, Si, Ci)" begin
