@@ -223,7 +223,15 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
         (e isa RischNotImplemented || e isa NotElementary) || rethrow()
         # step TQ's final refusal of a radicand of degree 3 or 4 in tan L with a parameter: no other route
         (e isa RischNotImplemented && (startswith(e.msg, TAN_ELLIPTIC_MSG) || startswith(e.msg, TAN_SYMBOLIC_MSG))) && throw(e)
-        (e isa NotElementary && startswith(e.msg, TAN_SYMBOLIC_NE)) && throw(e)   # (decided in t = tan L)
+        if e isa NotElementary && startswith(e.msg, TAN_SYMBOLIC_NE)    # (decided in t = tan L)
+            # not elementary, but sinᵖ cosʳ with symbolic exponents: ₂F₁ (step HS; cot^m tan^n, (b tan⁴ L)^p, samples
+            # 1746, 1892)
+            if HYP_ANSWERS[]
+                g = trig_symbolic_or_fallback(f, x; build = build, lift = lift, verify = verify)
+                g === nothing || return g
+            end
+            throw(e)
+        end
         # a factor that is a sum of atans, refused whole (atan(4x) and atan(2x) as two levels of one tower): term by
         # term, (1/x)(atan(4x) - atan(2x)) as SymJ writes it (SymPy #17058; the expanded sum gives Ti₂ terms)
         # an exp of a constant met inside an exp's argument ((1 - e^(-c y))(1 - e^(-c (x - y))) in y, SymPy #15648:
