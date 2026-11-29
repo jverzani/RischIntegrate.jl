@@ -114,20 +114,58 @@ function px_factors(T::Tower, rest::UPoly{C}) where {C}
 end
 
 # the term: Σ_r Σ_j (-1)ʲ w_r⁽ʲ⁾ Li_{j+1}(θ/r)/η^(j+1), Li₁(z) = -log(1 - z)
+# For η imaginary (θ = e^(i k x), |θ| = 1 on the real line) and |r| < 1, z = θ/r circles outside the unit disk and
+# crosses the cut [1, ∞) of Li once per period: the answer, right locally, jumps on the real line (∫₀^π x sin x/(1 +
+# cos²x) was -π²/4, SymJIntegrate). There, with y = r/θ (|y| = |r| < 1, y′ = -η y) and a/(θ - r) = (a/r) Li₀(y) = -w Li₀(y),
+#   ∫ w Li₀(z) = -∫ w Li₀(y) - ∫ w,   ∫ w Li₀(y) = Σ_j (-1)ʲ w⁽ʲ⁾ Li_{j+1}(y)/(-η)^(j+1)
+# (|r| decided numerically, for roots free of parameters; with parameters the first form stays)
 function exp_polylog_out(b::Builder, T::Tower, q::ExpPolylogTerm)
     C = typeof(q.η)
     θt = theta_term(b, T, 1)
+    xk = string(b.x)
+    ηv = px_numeric(cterm(b, q.η), xk)
+    imagη = ηv !== nothing && abs(real(ηv)) <= 1e-12 * abs(ηv)
     ts = Any[]
-    for rt in q.roots, (Ws, ρt) in px_root_terms(b, T, rt)
+    scaled(c, Wt) = isone(c) ? Wt : isone(-c) ? mk(b, :*, b.lift(-1), Wt) : mk(b, :*, cterm(b, c), Wt)
+    for rt in q.roots, (Ws, ρt, Wint) in px_root_terms(b, T, rt)
+        ρv = imagη ? px_numeric(ρt, xk) : nothing
+        if ρv !== nothing && abs(ρv) > 1 + 1e-9 && Wint !== nothing
+            y = mk(b, :/, b.lift(1), mk(b, :*, ρt, θt))         # r/θ
+            for (j, Wt) in enumerate(Ws)
+                Wt === nothing && continue
+                c = -(iseven(j) ? -one(C) : one(C)) / (-q.η)^j
+                push!(ts, mk(b, :*, scaled(c, Wt), px_li(b, j, y)))
+            end
+            push!(ts, mk(b, :*, b.lift(-1), Wint))
+            continue
+        end
         z = mk(b, :*, ρt, θt)
         for (j, Wt) in enumerate(Ws)
             Wt === nothing && continue
             c = (iseven(j) ? -one(C) : one(C)) / q.η^j
-            Wc = isone(c) ? Wt : isone(-c) ? mk(b, :*, b.lift(-1), Wt) : mk(b, :*, cterm(b, c), Wt)
-            push!(ts, mk(b, :*, Wc, px_li(b, j, z)))
+            push!(ts, mk(b, :*, scaled(c, Wt), px_li(b, j, z)))
         end
     end
     isempty(ts) ? b.lift(0) : length(ts) == 1 ? ts[1] : mk(b, :+, ts...)
+end
+
+# the numeric value of a constant term free of parameters (i allowed), else nothing
+function px_numeric(t, xk::String)
+    has_param_not_i(t, xk) && return nothing
+    try
+        v = numeric_evaluator(xk, t)(t, 0.0)
+        isfinite(v) ? v : nothing
+    catch
+        nothing
+    end
+end
+# ∫ w dx for w a polynomial in x (an element of K), as an element of K
+function px_antideriv(w)
+    n, d = w.num, w.den
+    degree(d) == 0 || return nothing
+    C = eltype(n.c)
+    cs = C[zero(C); [n.c[k] / cfromQ(C, Q(k)) for k in 1:length(n.c)]]
+    frac(typeof(n)(cs), d)
 end
 
 px_li(b::Builder, n::Int, z) = n == 1 ? mk(b, :*, b.lift(-1), mk(b, :log, mk(b, :+, b.lift(1), mk(b, :*, b.lift(-1), z)))) :
@@ -150,9 +188,10 @@ px_at(b::Builder, cs, r, y) = length(cs) == 2 ? px_add(b, cs[1], px_mul(b, cs[2]
 # for each root r of the factor: ([w⁽ʲ⁾(r) for j = 0, 1, …] as terms, 1/r as a term)
 function px_root_terms(b::Builder, T::Tower, rt)
     xt(w) = tower_to_term(b, T, w)
+    xa(w) = (W = px_antideriv(w); W === nothing ? nothing : iszero(W) ? nothing : xt(W))
     if rt[1] === :lin
         _, r, w = rt
-        return [(Any[xt(v) for v in px_derivs(T, w)], cterm(b, inv(r)))]
+        return [(Any[xt(v) for v in px_derivs(T, w)], cterm(b, inv(r)), xa(w))]
     end
     _, qc, ws, ρs = rt
     C = eltype(qc.c)
@@ -169,7 +208,8 @@ function px_root_terms(b::Builder, T::Tower, rt)
         rs = even ? (mk(b, :sqrt, v), mk(b, :*, b.lift(-1), mk(b, :sqrt, v))) : (v,)
         for r in rs
             Ws = Any[px_at(b, Any[j <= length(d) ? xt(d[j]) : nothing for d in dws], r, v) for j in 1:nj]
-            push!(out, (Ws, px_at(b, Any[ct(c) for c in ρs], r, v)))
+            Wi = px_at(b, Any[xa(w) for w in ws], r, v)
+            push!(out, (Ws, px_at(b, Any[ct(c) for c in ρs], r, v), Wi))
         end
     end
     out

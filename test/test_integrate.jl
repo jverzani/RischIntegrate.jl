@@ -5419,3 +5419,32 @@ end
     @test fetch(t1) isa TimedOut
     @test !(fetch(t2) isa Exception)
 end
+
+# step PX on the real line: for θ = e^(i k x) and a root |r| < 1, Li(θ/r) crossed its cut [1, ∞) once per period, so
+# the answer, right locally, jumped (∫₀^π x sin x/(1 + cos² x) came out -π²/4, SymJIntegrate); there Li(r/θ), whose
+# argument stays in the unit disk. Checked: no jump on [0, 4π], and F(b) - F(a) against a Simpson sum of f
+@testset "Step PX: continuous on the real line (Li(r/θ) for |r| < 1)" begin
+    build(op, args...) = Expr(:call, op isa Symbol ? op : nameof(op), args...)
+    polylog(n, z) = Risch.PolyLog.li(Int(real(n)), complex(z))
+    cx(t) = t isa Expr ? Expr(t.head, map(cx, t.args)...) : (t isa Real && !(t isa Bool)) ? complex(float(t)) : t
+    # (each term compiled once, as a function of x)
+    fn(t) = Core.eval(@__MODULE__, :(let polylog = $polylog; x -> $(cx(t)) end))
+    ev(h::Function, x0) = Base.invokelatest(h, complex(x0))
+    simpson(fn, a, b, n = 4000) = (h = (b - a) / n; h / 3 * (fn(a) + fn(b) + 4 * sum(fn(a + (2k - 1) * h) for k in 1:n÷2) +
+                                                                 2 * sum(fn(a + 2k * h) for k in 1:n÷2-1)))
+    for g in (:(x * sin(x) / (1 + cos(x) ^ 2)), :(x / (2 + sin(x))), :(x ^ 2 / (2 + sin(x))), :(x / (2 + cos(x) ^ 2)),
+              :(x * cos(x) / (1 + sin(x) ^ 2)), :(x / (4 - 3 * sin(x))), :((1 + x) / (2 + sin(2x))))
+        Ft = Risch.risch_integrate(g, :x; build = build, lift = identity)
+        @test occursin("polylog", string(Ft))
+        F, f = fn(Ft), fn(g)
+        xs = range(0.01, 4π, length = 4001)
+        h = step(xs)
+        vs = [ev(F, x) for x in xs]
+        @test all(i -> abs(vs[i + 1] - vs[i] - ev(f, xs[i]) * h) < 1e-2, 1:length(xs)-1)
+        for (a, b) in ((0.0, π), (0.5, 7.0))
+            @test isapprox(ev(F, b) - ev(F, a), simpson(t -> real(ev(f, t)), a, b); rtol = 1e-8)
+        end
+    end
+    F = fn(Risch.risch_integrate(:(x * sin(x) / (1 + cos(x) ^ 2)), :x; build = build, lift = identity))
+    @test isapprox(ev(F, π) - ev(F, 0.0), π ^ 2 / 4; rtol = 1e-10)
+end
