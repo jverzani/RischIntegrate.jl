@@ -45,7 +45,8 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
         return in_call_state() do
             s = call_state()
             s.limit = Float64(timeout)
-            s.deadline = isfinite(timeout) ? time() + Float64(timeout) : Inf
+            # (in ns from now, on the monotonic clock; a limit beyond ~570 years is none)
+            s.deadline = (isfinite(timeout) && timeout < 1.8e10) ? time_ns() + round(UInt64, 1e9 * Float64(timeout)) : typemax(UInt64)
             acosh_branch_radicals(f, risch_integrate(f, x; build = build, lift = lift, verify = verify, signs = signs,
                                                      sign = sign), x, build, lift)
         end
