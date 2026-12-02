@@ -1977,3 +1977,19 @@ end
     @test !Risch.complex_answer_ok(:(sin(x)), :(cos(x)), "x")
     @test !Risch.complex_answer_ok(:(1 / (x ^ 2 + a)), :(atan(x / a)), "x")
 end
+
+# the tidy pass on Expr answers of domain = :complex (complex_output.jl)
+@testset "complex answer tidy pass" begin
+    t = Risch.tidy_complex_answer
+    @test t(:(x + 0)) == :x
+    @test t(:(0 * (x + 0))) == 0
+    @test t(:(sqrt(1) * exp(0) * x ^ 1)) == :x
+    @test t(:((sqrt(x ^ 2) / sqrt(x ^ 2)) * y)) == :y
+    @test t(:((1 / sqrt(1 - x ^ 2)) * sqrt(1 - x ^ 2) * y)) == :y
+    @test t(:(sqrt(-1))) == :im
+    z0 = 0 + 0im                                        # (the routes' complex zero, a literal)
+    @test t(:(sqrt(-1 + $z0))) == :im
+    @test t(:(log(-2))) == :(log(2) + im * π)
+    @test t(:(sqrt(a + $z0))) == :(sqrt(a + $z0))      # (kept: √a at a < 0)
+    @test Core.eval(@__MODULE__, :(let a = -2.0; $(t(:(sqrt(a + $z0)))) end)) ≈ im * sqrt(2)
+end
