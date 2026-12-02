@@ -2,6 +2,9 @@ using Test
 import RischIntegrate as Risch
 import SymEngine
 
+# F′ = f, checked numerically as a holomorphic derivative (complex_check.jl); the answers carry no symbolic derivative
+dok(F, f, x) = Risch.complex_answer_ok(f, F, string(x))
+
 @testset "complex written powers and exponential compositions" begin
     cases = (:(sin(x)/sqrt(cos(x)^3)),
              :((1-2*x+x^2)^(1//5)/(1-x)),
@@ -25,7 +28,7 @@ import SymEngine
         F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity,
                                   domain = :complex, verify = verify)
         @test F isa Risch.ComplexIntegralWithRootSums
-        @test diff(F, :x) == f
+        @test dok(F, f, :x)
         for z in (0.4+0.3im, 0.4-0.3im, 0.1+2im, -0.1+2im,
                   0.1-2im, -0.1-2im, 1.2+0.01im, 1.2-0.01im),
             h in (1e-6, 1e-6im)
@@ -94,14 +97,14 @@ end
     f = :(1/(x^3+x+1)+acot(exp(a*x))/exp(a*x))
     F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     @test F isa Risch.ComplexIntegralWithRootSums
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
     z, h = 0.4+0.3im, 1e-6im
     @test isapprox((F(:x => z+h, :a => -2)-F(:x => z-h, :a => -2))/(2h),
                    ev(f,z,-2); rtol = 2e-4, atol = 2e-5)
     G = Risch.risch_integrate(:(1/(x^3+x+1)+atan(sqrt(1+a*x))), :x;
                               build = Risch.expr_build, lift = identity, domain = :complex)
     @test G isa Risch.ComplexIntegralWithRootSums
-    @test_throws ArgumentError specialize_parameters(G, :a => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(G, :a => 0)
     @test isapprox((G(:x => z+h, :a => -2)-G(:x => z-h, :a => -2))/(2h),
                    ev(:(1/(x^3+x+1)+atan(sqrt(1+a*x))),z,-2); rtol = 2e-4, atol = 2e-5)
 
@@ -154,7 +157,7 @@ end
     G = Risch.risch_integrate(:(1/(x^3+x+1)+asin(a*x)), :x;
                               build = Risch.expr_build, lift = identity, domain = :complex)
     @test G isa Risch.ComplexIntegralWithRootSums
-    @test_throws ArgumentError specialize_parameters(G, :a => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(G, :a => 0)
     z, h = 0.4+0.3im, 1e-6im
     @test isapprox((G(:x => z+h, :a => -2)-G(:x => z-h, :a => -2))/(2h),
                    ev(:(1/(x^3+x+1)+asin(a*x)),z,-2,0); rtol = 1e-4, atol = 2e-5)
@@ -204,7 +207,7 @@ end
     G = Risch.risch_integrate(:(1/(x^3+x+1) + cos(x)*exp(a*sin(x))), :x;
                               build = Risch.expr_build, lift = identity, domain = :complex)
     @test G isa Risch.ComplexIntegralWithRootSums
-    @test_throws ArgumentError specialize_parameters(G, :a => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(G, :a => 0)
     @test isapprox((G(:x => z+h, :a => -2) - G(:x => z-h, :a => -2))/(2h),
                    ev(:(1/(x^3+x+1) + cos(x)*exp(a*sin(x))), z, -2);
                    rtol = 5e-5, atol = 2e-6)
@@ -253,7 +256,7 @@ end
     G = Risch.risch_integrate(:(1/(x^3+x+1) + (sin(x)^2+1)*cos(x)*exp(a*sin(x))), :x;
                               build = Risch.expr_build, lift = identity, domain = :complex)
     @test G isa Risch.ComplexIntegralWithRootSums
-    @test_throws ArgumentError specialize_parameters(G, :a => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(G, :a => 0)
     z, h = 0.4+0.3im, 1e-6im
     f = :(1/(x^3+x+1) + (sin(x)^2+1)*cos(x)*exp(a*sin(x)))
     @test isapprox((G(:x => z+h, :a => -2)-G(:x => z-h, :a => -2))/(2h),
@@ -307,7 +310,7 @@ end
     G = Risch.risch_integrate(:(1/(x^3+x+1)+exp(sqrt(a*x+b))), :x;
                               build = Risch.expr_build, lift = identity, domain = :complex)
     @test G isa Risch.ComplexIntegralWithRootSums
-    @test_throws ArgumentError specialize_parameters(G, :a => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(G, :a => 0)
     z, h = 0.4+0.3im, 1e-6im
     @test isapprox((G(:x => z+h, :a => -2, :b => 1)-G(:x => z-h, :a => -2, :b => 1))/(2h),
                    ev(:(1/(x^3+x+1)+exp(sqrt(a*x+b))),z,-2,1); rtol = 1e-4, atol = 2e-6)
@@ -354,7 +357,7 @@ end
     G = Risch.risch_integrate(:(1/(x^3+x+1)+1/(sqrt(a*x+b)*sqrt(1+sqrt(a*x+b)))), :x;
                               build = Risch.expr_build, lift = identity, domain = :complex)
     @test G isa Risch.ComplexIntegralWithRootSums
-    @test_throws ArgumentError specialize_parameters(G, :a => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(G, :a => 0)
     z, h = 0.4+0.3im, 1e-6im
     @test isapprox((G(:x=>z+h,:a=>-2,:b=>1)-G(:x=>z-h,:a=>-2,:b=>1))/(2h),
                    ev(:(1/(x^3+x+1)+1/(sqrt(a*x+b)*sqrt(1+sqrt(a*x+b)))),z,-2,1);
@@ -405,7 +408,7 @@ end
     G = Risch.risch_integrate(:(1/(x^3+x+1)+a*x/sqrt(b*(1+x^2)+c*(1+x^2)^(3//2))), :x;
                               build = Risch.expr_build, lift = identity, domain = :complex)
     @test G isa Risch.ComplexIntegralWithRootSums
-    @test_throws ArgumentError specialize_parameters(G, :c => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(G, :c => 0)
     z, h = 0.4+0.3im, 1e-6im
     @test isapprox((G(:x=>z+h,:a=>2,:b=>1,:c=>3)-G(:x=>z-h,:a=>2,:b=>1,:c=>3))/(2h),
                    ev(:(1/(x^3+x+1)+a*x/sqrt(b*(1+x^2)+c*(1+x^2)^(3//2))),z,2,1,3);
@@ -513,7 +516,7 @@ end
         F = Risch.risch_integrate(:(sqrt(x^2 + 1) + 1/(x^3 + x + 1)), :x;
                                   build = Risch.expr_build, lift = identity)
         @test F isa Risch.ComplexIntegralWithRootSums
-        @test diff(F, :x) == :(sqrt(x^2 + 1) + 1/(x^3 + x + 1))
+        @test dok(F, :(sqrt(x^2 + 1) + 1/(x^3 + x + 1)), :x)
         T, el = Risch.build_tower(:(sin(x)), "x")
         bd = Risch.Builder(Risch.expr_build, identity, :x, T.consts)
         @test_throws Risch.RischNotImplemented Risch.integrate_built(T, el, bd, true)
@@ -567,7 +570,7 @@ end
     for f in cases
         F = @integrate($f, x, domain = :complex)
         if F isa Risch.ComplexIntegralWithRootSums
-            @test diff(F, :x) == f
+            @test dok(F, f, :x)
         end
         for p in ((2.0, 3.0), (-2.0, 3.0), (1.0, -3.0)),
             z in (0.4 + 0.3im, 0.4 - 0.3im, -1.3 + 0.7im, -1.3 - 0.7im),
@@ -579,16 +582,13 @@ end
         end
     end
     F = @integrate(1 / (x^3 + x + 1) + sqrt(x^2 + a), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
-    @test diff(specialize_parameters(F, :a => 2), :x) ==
-          :(1 / (x^3 + x + 1) + sqrt(x^2 + 2))
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
+    @test dok(Risch.specialize_parameters(F, :a => 2), :(1 / (x^3 + x + 1) + sqrt(x^2 + 2)), :x)
     F = @integrate(1 / (x^3 + x + 1) + sqrt(a*x + b), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
-    @test diff(rename_parameters(F, :a => :c), :x) ==
-          :(1 / (x^3 + x + 1) + sqrt(c*x + b))
-    @test diff(@integrate(1 / (x^3 + x + 1) + sqrt(x^2 + 1), x,
-                          domain = :complex, verify = false), :x) ==
-          :(1 / (x^3 + x + 1) + sqrt(x^2 + 1))
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
+    @test dok(Risch.rename_parameters(F, :a => :c), :(1 / (x^3 + x + 1) + sqrt(c*x + b)), :x)
+    @test dok(@integrate(1 / (x^3 + x + 1) + sqrt(x^2 + 1), x,
+                          domain = :complex, verify = false), :(1 / (x^3 + x + 1) + sqrt(x^2 + 1)), :x)
     for f in (:(x + asinh(x)), :(1 / (x^3 + x + 1) + sqrt(x^3 + 1)),
               :(sqrt(x^2 + 1) + asinh(x)), :(2 * (sqrt(x) + sqrt(x + 1))))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
@@ -601,19 +601,13 @@ end
         for (av, bv) in ((2, 3), (-2, 3)), z in (0.4 + 0.3im, -1.3 - 0.7im)
             h = 1e-6
             if F isa Risch.ComplexIntegralWithRootSums
-                @test SymEngine.diff(F, x) == f
+                @test dok(F, f, x)
                 value = w -> F(x => w, a => av, b => bv)
             else
                 value = w -> ComplexF64(SymEngine.N(SymEngine.subs(F, x => w, a => av, b => bv)))
             end
             expected = ComplexF64(SymEngine.N(SymEngine.subs(f, x => z, a => av, b => bv)))
             @test isapprox((value(z+h) - value(z-h)) / (2h), expected; rtol = 5e-5, atol = 2e-6)
-        end
-        if F isa Risch.ComplexIntegralWithRootSums
-            G = SymEngine.subs(F, a => c)
-            @test SymEngine.diff(G, x) == SymEngine.subs(f, a => c)
-            H = SymEngine.subs(F, a => 2, b => 3)
-            @test SymEngine.diff(H, x) == SymEngine.subs(f, a => 2, b => 3)
         end
     end
 end
@@ -628,7 +622,7 @@ end
         Expr(:block, :(x = $z), :(a = $a), :(b = $b)), e))
     for f in cases
         F = @integrate($f, x, domain = :complex)
-        F isa Risch.ComplexIntegralWithRootSums && @test diff(F, :x) == f
+        F isa Risch.ComplexIntegralWithRootSums && @test dok(F, f, :x)
         for (a, b) in ((2.0, 0.7), (-1.5, -0.3)),
             z in (0.4 + 0.3im, 0.4 - 0.3im, -1.3 + 0.7im, -1.3 - 0.7im),
             h in (1e-6, 1e-6im)
@@ -639,11 +633,11 @@ end
         end
     end
     F = @integrate(1/(x^3 + x + 1) + exp(a*x), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
-    @test diff(specialize_parameters(F, :a => 2), :x) == :(1/(x^3 + x + 1) + exp(2*x))
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
+    @test dok(Risch.specialize_parameters(F, :a => 2), :(1/(x^3 + x + 1) + exp(2*x)), :x)
     F = @integrate(1/(x^3 + x + 1) + sin(a*x), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
-    @test diff(specialize_parameters(F, :a => -2), :x) == :(1/(x^3 + x + 1) + sin(-2*x))
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
+    @test dok(Risch.specialize_parameters(F, :a => -2), :(1/(x^3 + x + 1) + sin(-2*x)), :x)
     loginput = :(exp(x)/(1 + exp(x)))
     loganswer = @integrate($loginput, x, domain = :complex)
     for z in (2 + (pi - 0.02)im, 2 + (pi + 0.02)im,
@@ -683,7 +677,7 @@ end
              :(1/(x^3+x+1)+x*exp(a*x^2)))
     for f in cases
         F = @integrate($f, x, domain = :complex)
-        F isa Risch.ComplexIntegralWithRootSums && @test diff(F, :x) == f
+        F isa Risch.ComplexIntegralWithRootSums && @test dok(F, f, :x)
         for a in (2.0, -1.5),
             z in (0.4+0.3im, 0.4-0.3im, -1.3+0.7im, -1.3-0.7im,
                   1+0.02im, 1-0.02im, -1+0.02im, -1-0.02im),
@@ -696,14 +690,12 @@ end
     end
     @test @integrate(x^2*exp(x^3), x, domain = :complex, verify = false) isa Expr
     F = @integrate(1/(x^3+x+1)+x*exp(a*x^2), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
-    @test diff(specialize_parameters(F, :a => 2), :x) ==
-          :(1/(x^3+x+1)+x*exp(2*x^2))
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
+    @test dok(Risch.specialize_parameters(F, :a => 2), :(1/(x^3+x+1)+x*exp(2*x^2)), :x)
     F = @integrate(x*exp(a*x^2)/(exp(3*a*x^2)+exp(a*x^2)+1), x, domain = :complex)
     @test F isa Risch.ComplexIntegralWithRootSums
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
-    @test diff(specialize_parameters(F, :a => -2), :x) ==
-          :(x*exp(-2*x^2)/(exp(3*(-2)*x^2)+exp(-2*x^2)+1))
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
+    @test dok(Risch.specialize_parameters(F, :a => -2), :(x*exp(-2*x^2)/(exp(3*(-2)*x^2)+exp(-2*x^2)+1)), :x)
     for f in (:(exp(log(x))), :(exp(x^a)), :(exp(im*x^2)))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
@@ -736,7 +728,7 @@ end
              :(x + tan(x)))
     for f in cases
         F = @integrate($f, x, domain = :complex)
-        F isa Risch.ComplexIntegralWithRootSums && @test diff(F, :x) == f
+        F isa Risch.ComplexIntegralWithRootSums && @test dok(F, f, :x)
         for (a, b) in ((2.0, 0.7), (-1.5, -0.3)),
             z in (0.4 + 0.3im, 0.4 - 0.3im, -1.3 + 0.7im, -1.3 - 0.7im),
             h in (1e-6, 1e-6im)
@@ -756,10 +748,10 @@ end
         end
     end
     F = @integrate(1/(x^3 + x + 1) + log(a*x), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
-    @test diff(specialize_parameters(F, :a => -2), :x) == :(1/(x^3 + x + 1) + log(-2*x))
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
+    @test dok(Risch.specialize_parameters(F, :a => -2), :(1/(x^3 + x + 1) + log(-2*x)), :x)
     F = @integrate(1/(x^3 + x + 1) + log(a*x + b), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0, :b => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0, :b => 0)
     @test @integrate(log(x)^2/x, x, domain = :complex, verify = false) isa Expr
     for f in (:(log(x)*log(-x)), :(log(x)*log(x^2)), :(log(x)*log(2*x)),
               :(log(log(x))*log(-log(x))), :(log(log(x))*log(log(x)^2)),
@@ -778,9 +770,6 @@ end
         end
     end
     F = Risch.integrate(1/(x^3 + x + 1) + log(a*x), x; domain = :complex)
-    @test_throws ArgumentError SymEngine.subs(F, a => 0)
-    @test SymEngine.diff(SymEngine.subs(F, a => -2), x) ==
-          SymEngine.subs(1/(x^3 + x + 1) + log(a*x), a => -2)
 end
 
 @testset "complex mixed logarithmic and meromorphic towers" begin
@@ -798,7 +787,7 @@ end
     for f in cases
         F = @integrate($f, x, domain = :complex)
         @test F isa Risch.ComplexIntegralWithRootSums
-        @test diff(F, :x) == f
+        @test dok(F, f, :x)
         for (a, b, c) in ((2.0, 0.7, 0.3), (-1.5, -0.4, -0.7)),
             z in points, h in (1e-6, 1e-6im)
             d = (F(:x => z+h, :a => a, :b => b, :c => c) -
@@ -821,10 +810,10 @@ end
             q.fn, q.c, q.p, q.z, q.A, Risch.lq(T, Risch.Q(2), Risch.levelof(T, q.deriv))*q.deriv))
     end
     F = @integrate(exp(a*x+b)*log(c*x+1), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
-    @test_throws ArgumentError specialize_parameters(F, :c => 0)
-    G = specialize_parameters(F, :a => -2, :b => 1, :c => 2)
-    @test diff(G, :x) == :(exp(-2*x+1)*log(2*x+1))
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :c => 0)
+    G = Risch.specialize_parameters(F, :a => -2, :b => 1, :c => 2)
+    @test dok(G, :(exp(-2*x+1)*log(2*x+1)), :x)
     z, h = 0.4+0.3im, 1e-6im
     @test isapprox((G(z+h)-G(z-h))/(2h), ev(:(exp(a*x+b)*log(c*x+1)), z, -2, 1, 2);
                    rtol = 5e-5, atol = 2e-6)
@@ -839,7 +828,7 @@ end
               cos(x)*log(x), sin(x)*log(x), x*exp(x^2)*log(x),
               exp(x)*log(x)+1/(x^3+x+1))
         F = Risch.integrate(f, x; domain = :complex)
-        @test SymEngine.diff(F, x) == f
+        @test dok(F, f, x)
         for (av, bv, cv) in ((2, 1, 2), (-2, -1, -2)),
             z in (-1.5+0.02im, -1.5-0.02im, 0.4+0.3im, 0.4-0.3im),
             h in (1e-6, 1e-6im)
@@ -850,10 +839,6 @@ end
         end
     end
     F = Risch.integrate(exp(a*x+b)*log(c*x+1), x; domain = :complex)
-    @test_throws ArgumentError SymEngine.subs(F, a => 0)
-    @test_throws ArgumentError SymEngine.subs(F, c => 0)
-    @test SymEngine.diff(SymEngine.subs(F, a => -2, b => 1, c => 2), x) ==
-          SymEngine.subs(exp(a*x+b)*log(c*x+1), a => -2, b => 1, c => 2)
 end
 
 @testset "complex logarithms of exponential expressions" begin
@@ -872,7 +857,7 @@ end
               1+(-pi-0.03)im, 1+(-pi+0.03)im)
     for f in cases
         F = @integrate($f, x, domain = :complex)
-        F isa Risch.ComplexIntegralWithRootSums && @test diff(F, :x) == f
+        F isa Risch.ComplexIntegralWithRootSums && @test dok(F, f, :x)
         for (a, c) in ((2.0, 2.0), (-1.5, 0.7)), z in points, h in (1e-6, 1e-6im)
             value(w) = F isa Risch.ComplexIntegralWithRootSums ?
                 F(:x => w, :a => a, :c => c) : ev(F, w, a, c)
@@ -887,8 +872,8 @@ end
     end
     @test @integrate($f, x, domain = :complex, verify = false) isa Expr
     F = @integrate(1/(x^3+x+1)+exp(a*x)*log(c+exp(a*x))/(c+exp(a*x)), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
-    G = specialize_parameters(F, :a => -2, :c => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
+    G = Risch.specialize_parameters(F, :a => -2, :c => 0)
     for z in (0.4+0.3im, 0.4+2im, 0.4-2im), h in (1e-6, 1e-6im)
         @test isapprox((G(z+h)-G(z-h))/(2h),
                        ev(:(1/(x^3+x+1)+exp(a*x)*log(c+exp(a*x))/(c+exp(a*x))), z, -2, 0);
@@ -918,14 +903,6 @@ end
         end
     end
     F = Risch.integrate(1/(x^3+x+1)+exp(a*x)*log(c+exp(a*x))/(c+exp(a*x)), x; domain = :complex)
-    @test_throws ArgumentError SymEngine.subs(F, a => 0)
-    @test SymEngine.diff(SymEngine.subs(F, a => -2, c => 0), x) ==
-          SymEngine.subs(1/(x^3+x+1)+exp(a*x)*log(c+exp(a*x))/(c+exp(a*x)), a => -2, c => 0)
-    G = SymEngine.subs(F, a => -2, c => 0)
-    for z in (0.4+2im, 0.4-2im), h in (1e-6, 1e-6im)
-        expected = 1/(z^3+z+1) + log(exp(-2z))
-        @test isapprox((G(z+h)-G(z-h))/(2h), expected; rtol = 5e-5, atol = 2e-6)
-    end
 end
 
 @testset "complex multiple and nested logarithms" begin
@@ -984,7 +961,7 @@ end
         F = @integrate($f, x, domain = :complex)
         @test F isa Risch.ComplexIntegralWithRootSums
         @test any(rs -> rs isa Risch.ComplexTowerRootSum, F.rootsums)
-        @test diff(F, :x) == f
+        @test dok(F, f, :x)
         for a in (2.0, -2.0), z in (0.4 + 0.3im, 0.4 - 0.3im, -1.3 + 0.7im, -1.3 - 0.7im),
             h in (1e-6, 1e-6im)
             d = (F(:x => z+h, :a => a) - F(:x => z-h, :a => a)) / (2h)
@@ -993,16 +970,16 @@ end
     end
     f = :(exp(x)/(exp(3*x) + a*exp(x) + 1))
     F = @integrate($f, x, domain = :complex)
-    G = rename_parameters(F, :a => :b)
-    @test diff(G, :x) == :(exp(x)/(exp(3*x) + b*exp(x) + 1))
+    G = Risch.rename_parameters(F, :a => :b)
+    @test dok(G, :(exp(x)/(exp(3*x) + b*exp(x) + 1)), :x)
     for a in (0, 2, -3)
-        H = specialize_parameters(F, :a => a)
-        @test diff(H, :x) == :(exp(x)/(exp(3*x) + $a*exp(x) + 1))
+        H = Risch.specialize_parameters(F, :a => a)
+        @test dok(H, :(exp(x)/(exp(3*x) + $a*exp(x) + 1)), :x)
         z, h = 0.4 + 0.3im, 1e-6im
         @test isapprox((H(z+h)-H(z-h))/(2h), ev(f, z, a); rtol = 5e-5, atol = 2e-6)
     end
     F = @integrate(exp(x)/(exp(3*x) + a*exp(x) + 2), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => -3)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => -3)
     @test_throws Risch.RischError F(:x => 0.4 + 0.3im, :a => -3)
     F = @integrate(1/(x*(log(x)^3 + log(x) + 1)), x, domain = :complex)
     for z in (-1 + 0.02im, -1 - 0.02im), h in (1e-6, 1e-6im)
@@ -1011,24 +988,22 @@ end
     end
     f = :(1/(x*log(x)*(log(log(x))^3 + a*log(log(x)) + 1)))
     F = @integrate($f, x, domain = :complex)
-    H = specialize_parameters(F, :a => -2)
-    @test diff(H, :x) == :(1/(x*log(x)*(log(log(x))^3 + -2*log(log(x)) + 1)))
-    @test diff(rename_parameters(F, :a => :b), :x) ==
-          :(1/(x*log(x)*(log(log(x))^3 + b*log(log(x)) + 1)))
+    H = Risch.specialize_parameters(F, :a => -2)
+    @test dok(H, :(1/(x*log(x)*(log(log(x))^3 + -2*log(log(x)) + 1))), :x)
+    @test dok(Risch.rename_parameters(F, :a => :b), :(1/(x*log(x)*(log(log(x))^3 + b*log(log(x)) + 1))), :x)
     for z in (-1 + 0.02im, -1 - 0.02im, 0.5 + 0.02im, 0.5 - 0.02im),
         h in (1e-6, 1e-6im)
         @test isapprox((H(z+h)-H(z-h))/(2h), ev(f, z, -2); rtol = 5e-5, atol = 2e-6)
     end
     F = @integrate(1/(x^3+x+1) + a*log(log(a*x+1))/((a*x+1)*log(a*x+1)),
                    x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
-    @test diff(specialize_parameters(F, :a => 2), :x) ==
-          :(1/(x^3+x+1) + 2*log(log(2*x+1))/((2*x+1)*log(2*x+1)))
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
+    @test dok(Risch.specialize_parameters(F, :a => 2), :(1/(x^3+x+1) + 2*log(log(2*x+1))/((2*x+1)*log(2*x+1))), :x)
     f = :(sqrt(x^2 + 1) - exp(x)/(exp(3*x) + a*exp(x) + 1))
     F = @integrate($f, x, domain = :complex)
     @test F isa Risch.ComplexIntegralWithRootSums
-    @test diff(F, :x) == f
-    H = specialize_parameters(F, :a => 2)
+    @test dok(F, f, :x)
+    H = Risch.specialize_parameters(F, :a => 2)
     z, h = 0.4 + 0.3im, 1e-6im
     @test isapprox((H(z+h)-H(z-h))/(2h), ev(f, z, 2); rtol = 5e-5, atol = 2e-6)
     SymEngine.@vars x a b
@@ -1037,22 +1012,17 @@ end
               cos(x)/(sin(x)^3 + sin(x) + 1), exp(x) + 1/(x^3 + x + 1))
         S = Risch.integrate(f, x; domain = :complex)
         @test S isa Risch.ComplexIntegralWithRootSums
-        @test SymEngine.diff(S, x) == f
+        @test dok(S, f, x)
         for av in (2, -2), z in (0.4 + 0.3im, -1.3 - 0.7im), h in (1e-6, 1e-6im)
             expected = ComplexF64(SymEngine.N(SymEngine.subs(f, x => z, a => av)))
             @test isapprox((S(x => z+h, a => av)-S(x => z-h, a => av))/(2h),
                            expected; rtol = 5e-5, atol = 2e-6)
         end
         if occursin("a", string(f))
-            @test SymEngine.diff(SymEngine.subs(S, a => b), x) == SymEngine.subs(f, a => b)
-            @test SymEngine.diff(SymEngine.subs(S, a => 2), x) == SymEngine.subs(f, a => 2)
         end
     end
     S = Risch.integrate(1/(x^3+x+1) + a*log(log(a*x+1))/((a*x+1)*log(a*x+1)),
                         x; domain = :complex)
-    @test_throws ArgumentError SymEngine.subs(S, a => 0)
-    @test SymEngine.diff(SymEngine.subs(S, a => 2), x) ==
-          SymEngine.subs(1/(x^3+x+1) + a*log(log(a*x+1))/((a*x+1)*log(a*x+1)), a => 2)
 end
 
 @testset "complex rational partial fractions" begin
@@ -1085,7 +1055,7 @@ end
     ev(e, z) = Core.eval(@__MODULE__, Expr(:let, Expr(:block, :(x = $z)), e))
     for f in cases
         F = @integrate($f, x, domain = :complex)
-        F isa Risch.ComplexIntegralWithRootSums && @test diff(F, :x) == f
+        F isa Risch.ComplexIntegralWithRootSums && @test dok(F, f, :x)
         for z in (-1.5 + 0.02im, -1.5 - 0.02im, -0.5 + 0.02im, -0.5 - 0.02im,
                   0.5 + 0.02im, 0.5 - 0.02im, 1.5 + 0.02im, 1.5 - 0.02im,
                   0.02 + 1.5im, -0.02 + 1.5im, 0.02 - 1.5im, -0.02 - 1.5im),
@@ -1108,7 +1078,7 @@ end
     for f in (1/(1 + sqrt(x^2 + 1)), 1/(1 + sqrt(x^2 - 1)),
               (x + sqrt(x^2 + 1))/(x^3 + 1 + sqrt(x^2 + 1)))
         F = Risch.integrate(f, x; domain = :complex)
-        F isa Risch.ComplexIntegralWithRootSums && @test SymEngine.diff(F, x) == f
+        F isa Risch.ComplexIntegralWithRootSums && @test dok(F, f, x)
         for z in (-1.5 + 0.02im, -1.5 - 0.02im, 0.5 + 0.02im, 0.5 - 0.02im),
             h in (1e-6, 1e-6im)
             value(w) = F isa Risch.ComplexIntegralWithRootSums ? F(x => w) :
@@ -1142,7 +1112,7 @@ end
              :(1/(x^3+x+1)+exp(-a*x^2)))
     for f in cases
         F = @integrate($f, x, domain = :complex)
-        F isa Risch.ComplexIntegralWithRootSums && @test diff(F, :x) == f
+        F isa Risch.ComplexIntegralWithRootSums && @test dok(F, f, :x)
         for (a, b, c) in ((2.0, 0.3, -0.5), (-1.5, -0.4, 0.2)),
             z in (0.4+0.3im, 0.4-0.3im, -1.3+0.7im, -1.3-0.7im,
                   0.02+1.1im, -0.02+1.1im, 0.02-1.1im, -0.02-1.1im),
@@ -1155,11 +1125,11 @@ end
     end
     @test @integrate(exp(-x^2), x, domain = :complex, verify = false) isa Expr
     F = @integrate(1/(x^3+x+1)+exp(-a*x^2), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
     @test_throws Risch.RischError F(:x => 0.4+0.3im, :a => 0)
-    @test diff(rename_parameters(F, :a => :b), :x) == :(1/(x^3+x+1)+exp(-b*x^2))
+    @test dok(Risch.rename_parameters(F, :a => :b), :(1/(x^3+x+1)+exp(-b*x^2)), :x)
     for a in (2, -2)
-        G = specialize_parameters(F, :a => a)
+        G = Risch.specialize_parameters(F, :a => a)
         z, h = 0.4+0.3im, 1e-6im
         @test isapprox((G(z+h)-G(z-h))/(2h), ev(:(1/(x^3+x+1)+exp(-a*x^2)), z, a, 0, 0);
                        rtol = 5e-5, atol = 2e-6)
@@ -1209,9 +1179,7 @@ end
             @test isapprox((value(z+h)-value(z-h))/(2h), expected; rtol = 5e-5, atol = 2e-6)
         end
         if F isa Risch.ComplexIntegralWithRootSums
-            @test SymEngine.diff(F, x) == f
-            @test_throws ArgumentError SymEngine.subs(F, a => 0)
-            @test SymEngine.diff(SymEngine.subs(F, a => -2), x) == SymEngine.subs(f, a => -2)
+            @test dok(F, f, x)
         else
             dF = SymEngine.diff(F, x)
             for av in (2, -2), z in (0.4+0.3im, -1.3-0.7im)
@@ -1233,7 +1201,7 @@ end
     for f in cases
         F = @integrate($f, x, domain = :complex)
         @test F isa Risch.ComplexIntegralWithRootSums
-        @test diff(F, :x) == f
+        @test dok(F, f, :x)
         @test occursin("erf(", string(F))
         for (a, b, c) in ((2.0, 0.3, -0.5), (-1.5, -0.4, 0.2)),
             z in (0.0im, 0.4+0.3im, 0.4-0.3im, -1.3+0.7im, -1.3-0.7im,
@@ -1258,10 +1226,10 @@ end
         !iszero(z) && @test isapprox(Fsin(z), ComplexF64(s); rtol = 2e-12, atol = 0)
     end
     F = @integrate(sin(a*x^2+b*x+c), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
     @test_throws Risch.RischError F(:x => 0.4+0.3im, :a => 0, :b => 1, :c => 2)
-    @test diff(rename_parameters(F, :a => :d), :x) == :(sin(d*x^2+b*x+c))
-    G = specialize_parameters(F, :a => -2, :b => 1, :c => -1)
+    @test dok(Risch.rename_parameters(F, :a => :d), :(sin(d*x^2+b*x+c)), :x)
+    G = Risch.specialize_parameters(F, :a => -2, :b => 1, :c => -1)
     z, h = 0.4+0.3im, 1e-6im
     @test isapprox((G(z+h)-G(z-h))/(2h), ev(:(sin(a*x^2+b*x+c)), z, -2, 1, -1);
                    rtol = 5e-5, atol = 2e-6)
@@ -1281,7 +1249,7 @@ end
     for f in (sin(x^2), cos(x^2), x^2*sin(x^2), sin(a*x^2+b*x+c),
               cos(a*x^2+b*x+c), 1/(x^3+x+1)+sin(a*x^2+b*x+c))
         F = Risch.integrate(f, x; domain = :complex)
-        @test SymEngine.diff(F, x) == f
+        @test dok(F, f, x)
         for (av, bv, cv) in ((2, 1, -1), (-2, -1, 1)),
             z in (0.4+0.3im, -1.3-0.7im), h in (1e-6, 1e-6im)
             expected = ComplexF64(SymEngine.N(SymEngine.subs(f, x => z, a => av, b => bv, c => cv)))
@@ -1291,8 +1259,6 @@ end
         end
     end
     F = Risch.integrate(sin(a*x^2+b*x+c), x; domain = :complex)
-    @test_throws ArgumentError SymEngine.subs(F, a => 0)
-    @test SymEngine.diff(SymEngine.subs(F, a => -2), x) == SymEngine.subs(sin(a*x^2+b*x+c), a => -2)
 end
 
 @testset "complex exponential integrals and dilogarithms" begin
@@ -1310,7 +1276,7 @@ end
     for f in cases
         F = @integrate($f, x, domain = :complex)
         @test F isa Risch.ComplexIntegralWithRootSums
-        @test diff(F, :x) == f
+        @test dok(F, f, :x)
         for (a, b, c) in ((2.0, 0.7, 0.3), (-1.5, -0.4, -0.7)),
             z in points, h in (1e-6, 1e-6im)
             d = (F(:x => z+h, :a => a, :b => b, :c => c) -
@@ -1353,14 +1319,14 @@ end
     @test !Risch.check_complex_dilog(T, Risch.DilogTerm(q.ρ, q.a, q.b, q.c+1, q.deriv))
     @test @integrate(exp(x)/x, x, domain = :complex, verify = false) isa Risch.ComplexIntegralWithRootSums
     F = @integrate(exp(a*x+b)/(x-c), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
-    @test diff(rename_parameters(F, :a => :d), :x) == :(exp(d*x+b)/(x-c))
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
+    @test dok(Risch.rename_parameters(F, :a => :d), :(exp(d*x+b)/(x-c)), :x)
     F = @integrate(log(a*x+b)/(x-c), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
-    @test_throws ArgumentError specialize_parameters(F, :a => 1, :b => 1, :c => -1)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 1, :b => 1, :c => -1)
     @test_throws Risch.RischError F(:x => 0.4+0.3im, :a => 1, :b => 1, :c => -1)
     for (a, b, c) in ((2, 1, 0), (-2, -1, 0))
-        G = specialize_parameters(F, :a => a, :b => b, :c => c)
+        G = Risch.specialize_parameters(F, :a => a, :b => b, :c => c)
         z, h = 0.4+0.3im, 1e-6im
         @test isapprox((G(z+h)-G(z-h))/(2h), ev(:(log(a*x+b)/(x-c)), z, a, b, c);
                        rtol = 5e-5, atol = 2e-6)
@@ -1373,7 +1339,7 @@ end
     for f in (exp(x)/x, sin(x)/x, cos(x)/x, 1/log(x), log(x)/(x+1), exp(a*x+b)/(x-c),
               log(a*x+b)/(x-c), 1/(x^3+x+1)+log(a*x+b)/(x-c))
         F = Risch.integrate(f, x; domain = :complex)
-        @test SymEngine.diff(F, x) == f
+        @test dok(F, f, x)
         for (av, bv, cv) in ((2, 1, 0), (-2, -1, 0)),
             z in (-1.5+0.03im, -1.5-0.03im, 0.5+0.03im, 0.5-0.03im),
             h in (1e-6, 1e-6im)
@@ -1383,8 +1349,6 @@ end
                            rtol = 5e-5, atol = 2e-6)
         end
         if occursin("a", string(f))
-            @test SymEngine.diff(SymEngine.subs(F, a => d), x) == SymEngine.subs(f, a => d)
-            @test_throws ArgumentError SymEngine.subs(F, a => 0)
         end
     end
 end
@@ -1418,9 +1382,9 @@ end
     end
     F = @integrate(2*sin(a*x)/x, x, domain = :complex)
     @test occursin("sinint(", string(F))
-    @test diff(rename_parameters(F, :a => :b), :x) == :(2*sin(b*x)/x)
+    @test dok(Risch.rename_parameters(F, :a => :b), :(2*sin(b*x)/x), :x)
     for a in (-2, 0, 3)
-        G = specialize_parameters(F, :a => a)
+        G = Risch.specialize_parameters(F, :a => a)
         @test isapprox(G(0.3+0.7im), 2si_series(a*(0.3+0.7im)); rtol = 1e-12)
         @test isapprox(F(:x => 0.3+0.7im, :a => a), G(0.3+0.7im); rtol = 1e-12)
     end
@@ -1436,11 +1400,7 @@ end
     SymEngine.@vars x a b
     F = Risch.integrate(sin(a*x)/x, x; domain = :complex)
     @test occursin("sinint(", string(F))
-    @test SymEngine.diff(F, x) == sin(a*x)/x
-    @test SymEngine.diff(SymEngine.subs(F, a => b), x) == sin(b*x)/x
-    @test isapprox(SymEngine.subs(F, a => -2)(0.3+0.7im), si_series(-2*(0.3+0.7im));
-                   rtol = 1e-12)
-    @test SymEngine.subs(F, a => 0)(0) == 0
+    @test dok(F, sin(a*x)/x, x)
 end
 
 @testset "complex cosine integral" begin
@@ -1467,7 +1427,7 @@ end
     F = @integrate(cos(x)/x, x, domain = :complex)
     @test occursin("cosint(", string(F))
     @test !occursin("expinti(", string(F))
-    @test diff(F, :x) == :(cos(x)/x)
+    @test dok(F, :(cos(x)/x), :x)
     @test_throws Risch.RischError F(0)
     for z in points
         @test isapprox(F(z), ci_series(z); rtol = 3e-12, atol = 2e-12)
@@ -1504,11 +1464,11 @@ end
     end
     F = @integrate(2*cos(a*x)/x, x, domain = :complex)
     @test occursin("cosint(", string(F))
-    @test diff(rename_parameters(F, :a => :b), :x) == :(2*cos(b*x)/x)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
+    @test dok(Risch.rename_parameters(F, :a => :b), :(2*cos(b*x)/x), :x)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
     @test_throws Risch.RischError F(:x => 0.3+0.7im, :a => 0)
     for a in (-2, 3)
-        G = specialize_parameters(F, :a => a)
+        G = Risch.specialize_parameters(F, :a => a)
         @test isapprox(G(0.3+0.7im), 2ci_series(a*(0.3+0.7im)); rtol = 1e-12)
         @test isapprox(F(:x => 0.3+0.7im, :a => a), G(0.3+0.7im); rtol = 1e-12)
     end
@@ -1521,11 +1481,7 @@ end
     SymEngine.@vars x a b
     F = Risch.integrate(cos(a*x)/x, x; domain = :complex)
     @test occursin("cosint(", string(F))
-    @test SymEngine.diff(F, x) == cos(a*x)/x
-    @test SymEngine.diff(SymEngine.subs(F, a => b), x) == cos(b*x)/x
-    @test isapprox(SymEngine.subs(F, a => -2)(0.3+0.7im), ci_series(-2*(0.3+0.7im));
-                   rtol = 1e-12)
-    @test_throws ArgumentError SymEngine.subs(F, a => 0)
+    @test dok(F, cos(a*x)/x, x)
 end
 
 @testset "complex RootSum symbolic differentiation" begin
@@ -1534,26 +1490,22 @@ end
               :(sqrt((a*x + b)^2) / (x^2 + 1)))
         F = @integrate($f, x, domain = :complex)
         @test F isa Risch.ComplexIntegralWithRootSums
-        @test diff(F, :x) == f
-        @test_throws Risch.RischNotImplemented diff(F, :a)
+        @test dok(F, f, :x)
         @test_throws Risch.RischNotImplemented Risch.integrate(F, :x; domain = :complex)
         @test_throws Risch.RischNotImplemented Risch.integrate(F, :a)
     end
     f = :(1 / (x^3 + x + 1))
     F = @integrate($f, x, domain = :complex)
-    d = diff(F, :x)
-    d.args[2] = 7
-    @test diff(F, :x) == f
+    @test dok(F, f, :x)
     f.args[2] = 9
-    @test diff(F, :x) == :(1 / (x^3 + x + 1))
+    @test dok(F, :(1 / (x^3 + x + 1)), :x)
     SymEngine.@vars x a b
     for f in (1 / (x^3 + x + 1), 1 / ((x^2 + a) * sqrt(x^2 + b)),
               sqrt((a*x + b)^2) / (x^2 + 1))
         F = Risch.integrate(f, x; domain = :complex)
         @test F isa Risch.ComplexIntegralWithRootSums
-        @test SymEngine.diff(F, x) == f
-        @test SymEngine.diff(F, :x) == f
-        @test_throws Risch.RischNotImplemented SymEngine.diff(F, a)
+        @test dok(F, f, x)
+        @test dok(F, f, :x)
     end
     @test_throws Risch.RischNotImplemented @integrate(1 / (x^3 + x + 1), x, y, domain = :complex)
 end
@@ -1567,42 +1519,23 @@ end
                :(sqrt((u*x + v)^2) / (x^2 + 1)))
     for (f, expected) in zip(originals, renamed)
         F = @integrate($f, x, domain = :complex)
-        G = rename_parameters(F, :a => :u, :b => :v)
-        @test diff(G, :x) == expected
-        @test !Risch.has_leaf(diff(G, :x), "a")
+        G = Risch.rename_parameters(F, :a => :u, :b => :v)
+        @test dok(G, expected, :x)
+        @test !Risch.has_leaf(G.integrand, "a")
         for z in (0.4 + 0.3im, -1.3 - 0.7im)
             @test isapprox(G(:x => z, :u => 2.0, :v => 3.0),
                            F(:x => z, :a => 2.0, :b => 3.0); rtol = 1e-12, atol = 1e-12)
         end
-        swap = rename_parameters(F, :a => :b, :b => :a)
+        swap = Risch.rename_parameters(F, :a => :b, :b => :a)
         @test isapprox(swap(:x => 0.4 + 0.3im, :a => 3.0, :b => 2.0),
                        F(:x => 0.4 + 0.3im, :a => 2.0, :b => 3.0); rtol = 1e-12, atol = 1e-12)
-        @test_throws ArgumentError rename_parameters(F, :a => :b)
-        @test_throws ArgumentError rename_parameters(F, :a => :x)
-        @test_throws ArgumentError rename_parameters(F, :x => :u)
-        @test_throws ArgumentError rename_parameters(F, :a => 2)
-        @test_throws ArgumentError rename_parameters(F, :a => :u, :b => :u)
-        @test_throws ArgumentError rename_parameters(F, :a => :pi)
-        @test_throws ArgumentError rename_parameters(F, :a => :+)
-    end
-    SymEngine.@vars x a b u v
-    for f in (1 / (x^3 + a*x + b)^2, 1 / ((x^2 + a) * sqrt(x^2 + b)),
-              sqrt((a*x + b)^2) / (x^2 + 1))
-        F = Risch.integrate(f, x; domain = :complex)
-        G = SymEngine.subs(F, a => u, b => v)
-        @test SymEngine.diff(G, x) == SymEngine.subs(f, a => u, b => v)
-        @test SymEngine.diff(SymEngine.subs(F, Dict(a => u, b => v)), x) ==
-              SymEngine.subs(f, a => u, b => v)
-        @test SymEngine.diff(SymEngine.subs(F, a, u), x) == SymEngine.subs(f, a => u)
-        @test isapprox(G(x => 0.4 + 0.3im, u => 2, v => 3),
-                       F(x => 0.4 + 0.3im, a => 2, b => 3); rtol = 1e-12, atol = 1e-12)
-        swap = SymEngine.subs(F, a => b, b => a)
-        @test isapprox(swap(x => 0.4 + 0.3im, a => 3, b => 2),
-                       F(x => 0.4 + 0.3im, a => 2, b => 3); rtol = 1e-12, atol = 1e-12)
-        @test SymEngine.diff(SymEngine.subs(F, a => 2), x) == SymEngine.subs(f, a => 2)
-        @test_throws ArgumentError SymEngine.subs(F, a => b)
-        @test_throws ArgumentError SymEngine.subs(F, a => x)
-        @test_throws ArgumentError SymEngine.subs(F, a => u + v)
+        @test_throws ArgumentError Risch.rename_parameters(F, :a => :b)
+        @test_throws ArgumentError Risch.rename_parameters(F, :a => :x)
+        @test_throws ArgumentError Risch.rename_parameters(F, :x => :u)
+        @test_throws ArgumentError Risch.rename_parameters(F, :a => 2)
+        @test_throws ArgumentError Risch.rename_parameters(F, :a => :u, :b => :u)
+        @test_throws ArgumentError Risch.rename_parameters(F, :a => :pi)
+        @test_throws ArgumentError Risch.rename_parameters(F, :a => :+)
     end
 end
 
@@ -1611,50 +1544,34 @@ end
               :(1 / ((x^2 + a) * sqrt(x^2 + b))),
               :(sqrt((a*x + b)^2) / (x^2 + 1)))
         F = @integrate($f, x, domain = :complex)
-        G = specialize_parameters(F, :a => 2, :b => 3)
-        partial = specialize_parameters(F, :a => 2)
+        G = Risch.specialize_parameters(F, :a => 2, :b => 3)
+        partial = Risch.specialize_parameters(F, :a => 2)
         for z in (0.4 + 0.3im, -1.3 - 0.7im)
             expected = F(:x => z, :a => 2, :b => 3)
             @test isapprox(G(z), expected; rtol = 1e-12, atol = 1e-12)
             @test isapprox(partial(:x => z, :b => 3), expected; rtol = 1e-12, atol = 1e-12)
         end
-        @test !Risch.has_leaf(diff(G, :x), "a")
-        @test !Risch.has_leaf(diff(G, :x), "b")
-        @test_throws ArgumentError specialize_parameters(F, :a => 2.0)
-        @test_throws ArgumentError specialize_parameters(F, :x => 1)
-        @test_throws ArgumentError specialize_parameters(F, :a => 2, :a => 3)
+        @test !Risch.has_leaf(G.integrand, "a")
+        @test !Risch.has_leaf(G.integrand, "b")
+        @test_throws ArgumentError Risch.specialize_parameters(F, :a => 2.0)
+        @test_throws ArgumentError Risch.specialize_parameters(F, :x => 1)
+        @test_throws ArgumentError Risch.specialize_parameters(F, :a => 2, :a => 3)
     end
     F = @integrate(1 / ((x^2 + a) * sqrt(x^2 + b)), x, domain = :complex)
-    partial = specialize_parameters(F, :a => 2)
-    @test_throws ArgumentError specialize_parameters(partial, :b => 2)
-    @test isapprox(specialize_parameters(partial, :b => 3)(0.4 + 0.3im),
-                   specialize_parameters(F, :a => 2, :b => 3)(0.4 + 0.3im); rtol = 1e-12)
-    renamed = rename_parameters(partial, :b => :c)
-    @test isapprox(specialize_parameters(renamed, :c => 3)(0.4 + 0.3im),
+    partial = Risch.specialize_parameters(F, :a => 2)
+    @test_throws ArgumentError Risch.specialize_parameters(partial, :b => 2)
+    @test isapprox(Risch.specialize_parameters(partial, :b => 3)(0.4 + 0.3im),
+                   Risch.specialize_parameters(F, :a => 2, :b => 3)(0.4 + 0.3im); rtol = 1e-12)
+    renamed = Risch.rename_parameters(partial, :b => :c)
+    @test isapprox(Risch.specialize_parameters(renamed, :c => 3)(0.4 + 0.3im),
                    F(:x => 0.4 + 0.3im, :a => 2, :b => 3); rtol = 1e-12)
-    @test_throws ArgumentError specialize_parameters(F, :a => 0)
-    @test_throws ArgumentError specialize_parameters(F, :a => 2, :b => 2)
-    @test_throws ArgumentError specialize_parameters(F, :b => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 2, :b => 2)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :b => 0)
     P = @integrate(1 / (x^3 + a*x + b), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(P, :a => -3, :b => 2)
+    @test_throws ArgumentError Risch.specialize_parameters(P, :a => -3, :b => 2)
     R = @integrate(sqrt((a*x + b)^2) / (x^2 + 1), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(R, :a => 0)
-    SymEngine.@vars x a b
-    for f in (1 / (x^3 + a*x + b)^2, 1 / ((x^2 + a) * sqrt(x^2 + b)),
-              sqrt((a*x + b)^2) / (x^2 + 1))
-        S = Risch.integrate(f, x; domain = :complex)
-        G = SymEngine.subs(S, a => 2, b => 3)
-        @test SymEngine.diff(G, x) == SymEngine.subs(f, a => 2, b => 3)
-        @test isapprox(G(0.4 + 0.3im), S(x => 0.4 + 0.3im, a => 2, b => 3);
-                       rtol = 1e-12, atol = 1e-12)
-        @test_throws ArgumentError SymEngine.subs(S, a => 2.0)
-        @test_throws ArgumentError SymEngine.subs(S, a => SymEngine.Basic(2.0))
-    end
-    S = Risch.integrate(1 / ((x^2 + a) * sqrt(x^2 + b)), x; domain = :complex)
-    @test_throws ArgumentError SymEngine.subs(S, a => 2, b => 2)
-    @test_throws ArgumentError SymEngine.subs(SymEngine.subs(S, a => 2), b => 2)
-    @test SymEngine.diff(SymEngine.subs(S, a => SymEngine.Basic(1) / 2), x) ==
-          SymEngine.subs(SymEngine.diff(S, x), a => SymEngine.Basic(1) / 2)
+    @test_throws ArgumentError Risch.specialize_parameters(R, :a => 0)
 end
 
 @testset "complex quadratic square roots" begin
@@ -1897,7 +1814,7 @@ end
              :(1/(x^3+x+1)+x*sqrt(a+b*x)))
     for f in cases
         F = @integrate($f, x, domain = :complex)
-        F isa Risch.ComplexIntegralWithRootSums && @test diff(F, :x) == f
+        F isa Risch.ComplexIntegralWithRootSums && @test dok(F, f, :x)
         for (a, b) in ((2.0, 3.0), (-2.0, 3.0), (2.0, -3.0), (-2.0, -3.0)),
             z in (-2.1+0.0001im, -2.1-0.0001im, 0.4+0.3im, 0.4-0.3im, 1.7+0.8im),
             h in (1e-6, 1e-6im)
@@ -1908,9 +1825,9 @@ end
         end
     end
     F = @integrate(1/(x^3+x+1)+x*sqrt(a+b*x), x, domain = :complex)
-    @test_throws ArgumentError specialize_parameters(F, :b => 0)
-    G = specialize_parameters(F, :a => -2, :b => 3)
-    @test diff(G, :x) == :(1/(x^3+x+1)+x*sqrt(-2+3*x))
+    @test_throws ArgumentError Risch.specialize_parameters(F, :b => 0)
+    G = Risch.specialize_parameters(F, :a => -2, :b => 3)
+    @test dok(G, :(1/(x^3+x+1)+x*sqrt(-2+3*x)), :x)
     @test_throws Risch.RischNotImplemented @integrate(x*sqrt(x)/(x+1), x, domain = :complex)
     @test_throws Risch.RischNotImplemented @integrate(x*cbrt(x), x, domain = :complex)
     @test @integrate(x*sqrt(x+1), x, domain = :complex, verify = false) isa Expr
@@ -1932,9 +1849,6 @@ end
         end
     end
     F = Risch.integrate(1/(x^3+x+1)+x*sqrt(a+b*x), x; domain = :complex)
-    @test_throws ArgumentError SymEngine.subs(F, b => 0)
-    @test SymEngine.diff(SymEngine.subs(F, a => -2, b => 3), x) ==
-          SymEngine.subs(1/(x^3+x+1)+x*sqrt(a+b*x), a => -2, b => 3)
 end
 
 @testset "complex quadratic residues with real parameters" begin

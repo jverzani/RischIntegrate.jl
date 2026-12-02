@@ -87,7 +87,7 @@ include("kummer_logs.jl")
 include("real_log_arguments.jl")
 include("integrate_macro.jl")
 
-export integrate, @integrate, rename_parameters, specialize_parameters, TimedOut, ComplexIntegralWithRootSums, sinhint, coshint, clausen2, clausen, repolylog, impolylog, rehyp2f1, imhyp2f1
+export integrate, @integrate, TimedOut, sinhint, coshint, clausen2, clausen, repolylog, impolylog, rehyp2f1, imhyp2f1
 
 """
     integrate(ex, x, ys...; build = nothing, lift = nothing, signs = (), sign = nothing, domain = :real)

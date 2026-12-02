@@ -760,10 +760,10 @@ pole coincide with a quadratic branch point, require reintegration.
 Tower residue sums have the form `sum(α * log(W(α, x)), m(α) = 0)`.
 Exponential-integral, cosine-integral, and dilogarithm terms are evaluated numerically on principal branches;
 sine-integral terms use their entire complex continuation.
-`diff(F, x)` returns the original integrand in its frontend representation. Differentiation
-with respect to parameters is not supported. Use [`rename_parameters`](@ref) or
-[`specialize_parameters`](@ref) for expression input, or `SymEngine.subs` for SymEngine input,
-to rename parameters or specialize them to exact rational values.
+`F(x => z, a => v, ...)` evaluates the answer numerically (the parameters at real values). For expression
+input, `RischIntegrate.rename_parameters` and `RischIntegrate.specialize_parameters` rename parameters or
+specialize them to exact rational values. The original integrand is kept (`F.integrand`) for those checks; it is not
+a derivative of the answer, which is checked numerically when it is made.
 """
 struct ComplexIntegralWithRootSums
     elementary::Any
@@ -842,13 +842,6 @@ struct ScaledComplexRootSum
     var::String
 end
 
-function complex_integral_derivative(F::ComplexIntegralWithRootSums, x)
-    string(x) == F.var || throw(RischNotImplemented(
-        "differentiation of a complex RootSum with respect to parameters is not implemented"))
-    F.integrand === nothing && throw(RischError("complex RootSum has no stored integrand"))
-    F.integrand isa Expr ? deepcopy(F.integrand) : F.integrand
-end
-Base.diff(F::ComplexIntegralWithRootSums, x::Symbol) = complex_integral_derivative(F, x)
 
 function validate_complex_parameter_renames(F::ComplexIntegralWithRootSums, names::Vector{String}, targets::Vector{String})
     F.integrand === nothing && throw(RischError("complex RootSum has no stored integrand"))
@@ -882,7 +875,7 @@ end
 
 Simultaneously rename parameters in an expression-based complex RootSum answer. Renames
 must be one-to-one and cannot merge an existing parameter or replace the integration
-variable. For SymEngine answers use `SymEngine.subs` with symbolic parameter pairs.
+variable. Expression answers only.
 """
 function rename_parameters(F::ComplexIntegralWithRootSums, ps::Pair...)
     (F.integrand isa Expr || F.integrand isa Symbol) || throw(ArgumentError(
