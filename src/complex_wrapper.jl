@@ -628,7 +628,7 @@ function complex_cosint(z::ComplexF64)
         end
         throw(RischError("complex cosine integral series did not converge"))
     end
-    # In the right half-plane Ci(z) = -(E1(iz) + E1(-iz))/2.
+    # In the right half-plane Ci(z) = -(E1(i z) + E1(-i z))/2.
     # Reflect the left half-plane and restore the principal logarithm's jump.
     left = real(z) < 0
     u = left ? -z : z
