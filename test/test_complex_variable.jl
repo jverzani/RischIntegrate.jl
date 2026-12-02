@@ -2013,7 +2013,10 @@ end
 @testset "complex radicals and Gaussians with i" begin
     for f in (:(1 / sqrt(x ^ 2 + im)), :(sqrt(x ^ 2 + im)), :(sqrt(im * x ^ 2 + 1)), :(x / sqrt(x ^ 2 + a * im)),
               :(1 / ((x - 1) * sqrt(x ^ 2 + im))), :(exp(im * x ^ 2)), :(x ^ 2 * exp(im * a * x ^ 2)),
-              :(exp(im * x ^ 2 + x)), :(exp((1 + im) * x ^ 2)), :(sin(im * x)))
+              :(exp(im * x ^ 2 + x)), :(exp((1 + im) * x ^ 2)), :(sin(im * x)),
+              # (a complex parameter as two real ones, a + b i, as the usage notes suggest)
+              :(1 / (x - (a + b * im))), :(exp((a + b * im) * x)), :(x / (x ^ 2 + (a + b * im))),
+              :(1 / sqrt(x ^ 2 + a + b * im)))
         F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
         @test dok(F, f, :x)
     end
