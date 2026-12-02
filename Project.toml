@@ -10,10 +10,17 @@ PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
 SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
 TermInterface = "8ea1fca8-c5ef-4a55-8b96-4e9afe9c9a3c"
 
+[weakdeps]
+SymEngine = "123dc426-2d89-5057-bbad-38513e3affd8"
+
+[extensions]
+RischIntegrateSymEngineExt = "SymEngine"
+
 [compat]
 HypergeometricFunctions = "0.3"
 PolyLog = "2"
 PrecompileTools = "1"
 SpecialFunctions = "2"
 TermInterface = "2"
+SymEngine = "0.13"
 julia = "1.12"

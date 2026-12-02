@@ -118,8 +118,11 @@ function special_exp(T::Tower, i::Int, j::Int, α)
         # for either sign of A (erf(i y) = i erfi(y)), so the choice only picks the real form
         A = jU.num.c[3]
         B, C0 = jU.num.c[2], jU.num.c[1]
-        sA = (cx && cconj_g(T.consts, A) != A) ? nothing : param_sign(A, T.consts)
-        if sA !== nothing && sA != 0 && (!cx || (cconj_g(T.consts, B) == B && cconj_g(T.consts, C0) == C0))
+        complex_gaussian = CALL_DOMAIN[] === :complex && cx && cconj_g(T.consts, A) != A
+        sA = complex_gaussian ? 1 :
+             ((cx && cconj_g(T.consts, A) != A) ? nothing : param_sign(A, T.consts))
+        if sA !== nothing && sA != 0 && (complex_gaussian || !cx ||
+                                           (cconj_g(T.consts, B) == B && cconj_g(T.consts, C0) == C0))
             push!(extras, one(jU))
             push!(kinds, (:erf, (A, sA)))
         end

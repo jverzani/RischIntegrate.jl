@@ -16,13 +16,13 @@ in the variables, which are names; other names in `f` are parameters. Use `\$v` 
 value of a variable `v`. The bounds `a`, `b` and the keyword values are evaluated as usual.
 
 * `x`: the indefinite integral, an `Expr` (or an [`IntegralWithRootSums`](@ref
-  RischIntegrate.IntegralWithRootSums));
+  RischIntegrate.IntegralWithRootSums) or [`ComplexIntegralWithRootSums`](@ref));
 * `x, y, …`: iterated, ∫ … (∫ f dx) dy …;
 * `(x, a, b)`: definite, F(b) - F(a): a number when it evaluates to one, else an `Expr` (with
   parameters, or symbolic bounds). The bounds are evaluated, so a bound in a variable of a later
   integral is quoted: `(x, 0, :y)`, `(y, :(x^2), :x)`;
 * the keywords are passed on: `build` (default `(op, args...) -> Expr(:call, nameof(op), args...)`),
-  `lift` (default `identity`), `verify`.
+  `lift` (default `identity`), `verify`, `signs`, `sign`, and `domain`.
 
 ```julia
 using RischIntegrate
@@ -54,14 +54,20 @@ macro integrate(f, args...)
     :(integrate_expr($(esc(Expr(:quote, f))), $(specs...); $(kws...)))
 end
 
-function integrate_expr(f, specs...; build = expr_build, lift = identity, verify::Bool = true, signs = (), sign = nothing)
+function integrate_expr(f, specs...; build = expr_build, lift = identity, verify::Bool = true, signs = (), sign = nothing,
+                        domain = something(CALL_DOMAIN[], :real))
+    (domain === :real || domain === :complex) ||
+        throw(ArgumentError("domain must be :real or :complex, got $domain"))
+    domain = integration_domain(domain)
     val = f
     for s in specs
         if s isa Symbol
-            val = risch_integrate(val, s; build = build, lift = lift, verify = verify, signs = signs, sign = sign)
+            val = risch_integrate(val, s; build = build, lift = lift, verify = verify, signs = signs, sign = sign, domain = domain)
         else
+            domain === :complex && throw(RischNotImplemented(
+                "definite integration with a complex integration variable is not implemented"))
             x, a, b = s
-            F = risch_integrate(val, x; build = build, lift = lift, verify = verify, signs = signs, sign = sign)
+            F = risch_integrate(val, x; build = build, lift = lift, verify = verify, signs = signs, sign = sign, domain = domain)
             val = definite_value(F, x, a, b)
         end
     end

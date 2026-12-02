@@ -65,10 +65,20 @@ CallState() = CallState(false, false, false, false, 0, false, false, 0, 0, false
                         false, 0, false, false, false, 0, false, false, false, false, false, 0, 0, 0, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, typemax(UInt64), Inf)
 
 const CALL_STATE = Base.ScopedValues.ScopedValue{Union{Nothing,CallState}}(nothing)
+const CALL_DOMAIN = Base.ScopedValues.ScopedValue{Union{Nothing,Symbol}}(nothing)
 const DIRECT_STATE = CallState()                         # outside any risch_integrate call
 @inline call_state() = (s = CALL_STATE[]; s === nothing ? DIRECT_STATE : s)
 # run g() with a fresh state, unless a call is already in progress
 in_call_state(g) = CALL_STATE[] === nothing ? Base.ScopedValues.with(g, CALL_STATE => CallState()) : g()
+
+function integration_domain(domain)
+    (domain === nothing || domain === :real || domain === :complex) ||
+        throw(ArgumentError("domain must be :real or :complex, got $domain"))
+    active = CALL_DOMAIN[]
+    (active === nothing || domain === nothing || domain === active) ||
+        throw(ArgumentError("cannot change integration domain from $active to $domain in a nested call"))
+    domain === nothing ? (active === nothing ? :real : active) : domain
+end
 
 struct StateField{F} end
 @inline Base.getindex(::StateField{F}) where {F} = getfield(call_state(), F)

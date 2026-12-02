@@ -8,7 +8,7 @@ module RischIntegrate
 
 # Write your package code here.
 using TermInterface: iscall, operation, arguments, maketerm
-using SpecialFunctions: expinti, sinint, cosint, erf, erfi
+using SpecialFunctions: expinti, expint, sinint, cosint, erf, erfi
 using PolyLog: li2
 import PolyLog
 using PrecompileTools: @setup_workload, @compile_workload
@@ -51,6 +51,7 @@ include("bioche.jl")
 include("sturm.jl")
 include("inverse_trig.jl")
 include("u_substitution.jl")
+include("complex_variable.jl")
 include("risch_integrate.jl")
 include("biquadratic.jl")
 include("denest.jl")
@@ -85,10 +86,10 @@ include("kummer_logs.jl")
 include("real_log_arguments.jl")
 include("integrate_macro.jl")
 
-export integrate, @integrate, TimedOut, sinhint, coshint, clausen2, clausen, repolylog, impolylog, rehyp2f1, imhyp2f1
+export integrate, @integrate, rename_parameters, specialize_parameters, TimedOut, ComplexIntegralWithRootSums, sinhint, coshint, clausen2, clausen, repolylog, impolylog, rehyp2f1, imhyp2f1
 
 """
-    integrate(ex, x, ys...; build = nothing, lift = nothing, signs = (), sign = nothing)
+    integrate(ex, x, ys...; build = nothing, lift = nothing, signs = (), sign = nothing, domain = :real)
 
 Indefinite integral of a symbolic expression over variable x. Iterative integrals are possible.
 
@@ -100,6 +101,8 @@ README for SymbolicUtils.jl and Symbolics.jl.
 
 Where the form of the answer depends on the sign of an expression in the parameters, `signs`
 (pairs such as `a => :positive`) or `sign` (a function) decide it; see [`risch_integrate`](@ref).
+The experimental `domain = :complex` supports restricted rational and radical indefinite integrals
+with real parameters; see [`risch_integrate`](@ref) for its limitations.
 """
 # (@nospecializeinfer: a call from compiled code, such as the definite integral below or a user's function,
 # is inferred with the argument types as declared, not through the whole integrator for the term type)
@@ -127,6 +130,8 @@ out, simplify(out)
 """
 function integrate(ex, xabs::Tuple...; kw...)
     isempty(xabs) && throw(ArgumentError("integrate: no variable of integration (integrate(ex, x) or integrate(ex, (x, a, b)))"))
+    integration_domain(get(kw, :domain, nothing)) === :complex && throw(RischNotImplemented(
+        "definite integration with a complex integration variable is not implemented"))
     val = ex
     for (x, a, b) in xabs
         ∫f = integrate(val, x; kw...)

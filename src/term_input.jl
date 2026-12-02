@@ -40,6 +40,7 @@ function leaf_gaussian(t)
     safe_iscall(t) && !isempty(arguments(t)) && return nothing
     s = replace(string(t), " " => "")
     (startswith(s, "(") && endswith(s, ")")) && (s = s[2:end-1])
+    s in ("-im", "-I") && return Complex(Q(0), Q(-1))
     m = match(r"^(?:(-?\d+(?:/{1,2}\d+)?)([+-]))?(-?\d+(?:/{1,2}\d+)?)?\*?(?:im|I)$", s)
     m === nothing && return nothing
     rq(c) = (p = split(c, r"/{1,2}"); length(p) == 1 ? Q(parse(BigInt, p[1])) : Q(parse(BigInt, p[1]) // parse(BigInt, p[2])))

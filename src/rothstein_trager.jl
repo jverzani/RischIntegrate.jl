@@ -260,11 +260,15 @@ function log_part(A::UPoly{C}, D::UPoly{C}) where {C}
     logs, atans, unresolved, quads
 end
 
+function rational_hermite_reduce(f::Frac{UPoly{C}}) where {C}
+    g, p, R, D = hermite_reduce(dx, f.num, f.den)
+    g + frac(integrate_poly(p)), R, D
+end
+
 function integrate_rational(f::Frac{UPoly{C}}) where {C}
     iszero(f) && return RationalIntegral(zero(typeof(f)), Tuple{C,UPoly{C}}[],
                                          Tuple{C,Frac{UPoly{C}}}[], Any[])
-    g, Qp, R, Dsf = hermite_reduce(dx, f.num, f.den)
-    rational = g + frac(integrate_poly(Qp))
+    rational, R, Dsf = rational_hermite_reduce(f)
     logs, atans, unresolved, quads = log_part(R, Dsf)
     RationalIntegral(rational, logs, atans, unresolved, quads)
 end
