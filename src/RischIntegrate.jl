@@ -51,6 +51,11 @@ include("bioche.jl")
 include("sturm.jl")
 include("inverse_trig.jl")
 include("u_substitution.jl")
+include("complex_wrapper.jl")
+include("complex_radicals.jl")
+include("complex_rational.jl")
+include("complex_elementary.jl")
+include("complex_towers.jl")
 include("complex_variable.jl")
 include("complex_check.jl")
 include("complex_output.jl")
@@ -103,8 +108,8 @@ README for SymbolicUtils.jl and Symbolics.jl.
 
 Where the form of the answer depends on the sign of an expression in the parameters, `signs`
 (pairs such as `a => :positive`) or `sign` (a function) decide it; see [`risch_integrate`](@ref).
-The experimental `domain = :complex` supports restricted rational and radical indefinite integrals
-with real parameters; see [`risch_integrate`](@ref) for its limitations.
+The experimental `domain = :complex` asks for a local antiderivative in a complex variable, with real parameters;
+see [`risch_integrate`](@ref) and the usage notes for what it supports.
 """
 # (@nospecializeinfer: a call from compiled code, such as the definite integral below or a user's function,
 # is inferred with the argument types as declared, not through the whole integrator for the term type)
