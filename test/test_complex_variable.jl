@@ -490,7 +490,8 @@ end
     @test (@integrate(x^2, x, domain = :complex)) isa Expr
     @test_throws Risch.NotElementary @integrate(x * tan(x), x, domain = :complex)
     @test_throws Risch.RischNotImplemented @integrate(cbrt(x), x, domain = :complex)
-    @test_throws Risch.RischNotImplemented Risch.risch_integrate(:(im * x), :x; domain = :complex)
+    # (i in the integrand: the user opted into a complex variable)
+    @test dok(Risch.risch_integrate(:(im * x), :x; domain = :complex), :(im * x), :x)
     @test_throws Risch.RischNotImplemented @integrate(x, (x, 0, 1), domain = :complex)
     @test_throws Risch.RischNotImplemented Risch.integrate(1, (:x, 0, 1); domain = :complex)
     @test_throws ArgumentError Risch.risch_integrate(:x, :x; domain = :other)
@@ -646,8 +647,10 @@ end
                        ev(loginput, z, 1, 1); rtol = 5e-5, atol = 2e-6)
     end
     @test @integrate(exp(x), x, domain = :complex, verify = false) isa Expr
+    @test dok(Risch.risch_integrate(:(exp(im*x)), :x; build = Risch.expr_build, lift = identity, domain = :complex),
+              :(exp(im*x)), :x)
     for f in (:(sin(log(x))), :(log(exp(x))*x),
-              :(exp(x^a)), :(exp(im*x)))
+              :(exp(x^a)))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -1104,7 +1107,7 @@ end
 @testset "complex Gaussian error functions" begin
     ev(e, z, a, b, c) = Core.eval(@__MODULE__, Expr(:let,
         Expr(:block, :(x = $z), :(a = $a), :(b = $b), :(c = $c),
-             :(erf = $(Risch.erf))), e))
+             :(erf = $(Risch.erf)), :(erfi = $(Risch.erfi))), e))
     cases = (:(exp(-x^2)), :(exp(x^2)), :(exp(-x^2+x+1)),
              :(x^2*exp(-x^2)), :(x*exp(x^2)),
              :(exp(a*x^2+b*x+c)), :(x^2*exp(a*x^2+b*x+c)),
@@ -1142,7 +1145,7 @@ end
     bad = Risch.SpecialTerm(q.fn, q.c, q.p, q.z, q.A, Risch.lq(T, Risch.Q(2), 1)*q.deriv)
     @test !Risch.check_complex_gaussian(T, bad)
     function no_erf_build(op, args...)
-        op === Risch.erf && throw(MethodError(op, args))
+        op in (Risch.erf, Risch.erfi) && throw(MethodError(op, args))
         Risch.expr_build(op, args...)
     end
     @test_throws Risch.RischNotImplemented Risch.risch_integrate(:(exp(x^2)), :x;
@@ -1178,16 +1181,8 @@ end
             expected = ComplexF64(SymEngine.N(SymEngine.subs(f, x => z, a => av, b => bv, c => cv)))
             @test isapprox((value(z+h)-value(z-h))/(2h), expected; rtol = 5e-5, atol = 2e-6)
         end
-        if F isa Risch.ComplexIntegralWithRootSums
-            @test dok(F, f, x)
-        else
-            dF = SymEngine.diff(F, x)
-            for av in (2, -2), z in (0.4+0.3im, -1.3-0.7im)
-                got = ComplexF64(SymEngine.N(SymEngine.subs(dF, x => z, a => av, b => 1, c => -1)))
-                expected = ComplexF64(SymEngine.N(SymEngine.subs(f, x => z, a => av, b => 1, c => -1)))
-                @test isapprox(got, expected; rtol = 5e-10, atol = 2e-10)
-            end
-        end
+        # (numerically: SymEngine has no derivative of erfi, which complex mode writes for Gaussians)
+        @test dok(F, f, x)
     end
 end
 
@@ -1202,7 +1197,7 @@ end
         F = @integrate($f, x, domain = :complex)
         @test F isa Risch.ComplexIntegralWithRootSums
         @test dok(F, f, :x)
-        @test occursin("erf(", string(F))
+        @test occursin("erf", string(F))
         for (a, b, c) in ((2.0, 0.3, -0.5), (-1.5, -0.4, 0.2)),
             z in (0.0im, 0.4+0.3im, 0.4-0.3im, -1.3+0.7im, -1.3-0.7im,
                   0.02+1.1im, -0.02-1.1im),

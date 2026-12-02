@@ -1,10 +1,10 @@
 # ---------------------------------------------------------------------------
 # Output of `domain = :complex`:
-#  * (not yet called) `complex_real_first`: for integrands built from + - * /, integer powers, exp and the
-#    trigonometric and hyperbolic functions, the real-mode answer when it is elementary and passes the holomorphic
-#    check: ∫ 1/(x⁴ + 1) with logarithms and atan, not a RootSum object. Open questions before it is used: the domain
-#    policy of nested calls (it switches CALL_DOMAIN to :real), inputs complex mode refuses (i x), erfi vs erf for
-#    Gaussians, and its cost (the complex test file took twice as long);
+#  * `complex_real_first`: for integrands free of parameters built from + - * /, integer powers, exp and the
+#    trigonometric and hyperbolic functions, the real-mode answer when it is elementary and passes the
+#    holomorphic check: ∫ 1/(x⁴ + 1) with logarithms and atan, not a RootSum object; ∫ eˣ sin x as
+#    eˣ (sin x - cos x)/2. Real mode runs on Expr in a :real scope of its own and the answer is rebuilt in the
+#    caller's term type outside it, so the caller's build and lift only see :complex;
 #  * a tidy pass on Expr answers, which the complex routes build by hand: zero terms and unit factors dropped,
 #    sqrt(1), exp(0), t^1 and sums of numbers folded (a complex zero beside a symbol kept: it makes √(a + 0im)
 #    evaluate at a < 0), A (1/A) and A/A cancelled; √c and
@@ -28,24 +28,39 @@ function real_first_input(t)
     n in REAL_FIRST_OPS && all(real_first_input, args)
 end
 
-# the real-mode answer of f when it is a term (no RootSum), else nothing
+# the real-mode answer of f when it is a term (no RootSum), else nothing. Real mode runs on Expr with the package's
+# own builder, in a :real scope of its own, and the answer is rebuilt in the caller's term type outside it: the
+# caller's build and lift only ever see :complex (the domain of nested calls is the outer one's)
 function complex_real_first(f, x; build, lift, verify::Bool)
-    real_first_input(f) || return nothing
-    F = try
-        Base.ScopedValues.with(CALL_DOMAIN => :real) do
-            risch_integrate(f, x; build = build, lift = lift, verify = verify)
+    # (no parameters: real mode chooses forms by their signs, erfi(√a x) for a > 0 or atan vs atanh, where complex mode
+    # answers for every real value at once)
+    (real_first_input(f) && !has_param_not_i(f, string(x))) || return nothing
+    # (Expr input with the caller's own build: integrate_rewritten_expr returns an Expr answer as it is, which would
+    # skip that build)
+    (f isa Expr && build !== nothing && build !== expr_build) && return nothing
+    real_answer(fe, xs) = try
+        F = Base.ScopedValues.with(CALL_DOMAIN => :real) do
+            risch_integrate(fe, xs; build = expr_build, lift = identity, verify = verify)
         end
+        # (an elementary answer only: Ei, Si, Ci, polylogarithms and the real forms of real mode have no complex
+        # methods, and the complex routes return those as objects that evaluate them; Gaussians go there too)
+        (F isa IntegralWithRootSums || !real_first_output(F)) ? nothing : F
     catch err
         (err isa RischNotImplemented || err isa NotElementary || err isa RischError) || rethrow()
-        return nothing
+        nothing
     end
-    F isa IntegralWithRootSums && return nothing
-    # (an elementary answer only, or erf, erfi, which have complex methods: Ei, Si, Ci, polylogarithms and the real
-    # forms of real mode have none, and the complex routes return those as wrappers that evaluate them)
-    real_first_output(F) ? F : nothing
+    try
+        integrate_rewritten_expr(f, x, nothing, nothing; build = build, lift = lift, verify = verify, answer = real_answer)
+    catch err
+        # (the caller's term type cannot build a function of the answer, erfi say: the complex routes decide)
+        err isa MethodError || rethrow()
+        nothing
+    end
 end
+# (elementary only: the complex routes write Gaussians with erfi throughout, and their answer object evaluates the
+# pair of sin(x²) without the cancellation of two erf terms near 0)
 const REAL_FIRST_OUT = (:+, :-, :*, :/, :^, :exp, :log, :sqrt, :sin, :cos, :tan, :cot, :sec, :csc, :sinh, :cosh,
-                        :tanh, :coth, :sech, :csch, :atan, :asin, :acos, :asinh, :acosh, :atanh, :erf, :erfi)
+                        :tanh, :coth, :sech, :csch, :atan, :asin, :acos, :asinh, :acosh, :atanh)
 real_first_output(t) = !(safe_iscall(t) && !isempty(arguments(t))) ||
     (opname(operation(t)) in REAL_FIRST_OUT && all(real_first_output, arguments(t)))
 

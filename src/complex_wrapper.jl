@@ -441,8 +441,8 @@ Base.show(io::IO, rs::ComplexEiTerm) =
     print(io, "(", rs.c, ")*exp(", rs.p, ")*expinti(", rs.arg, ")")
 
 Base.show(io::IO, rs::ComplexGaussianTerm) =
-    print(io, "(", rs.c, ")*exp(", rs.p, ")*sqrt(π)/(2*sqrt(-(", rs.A,
-          ")))*erf(sqrt(-(", rs.A, "))*(", rs.arg, "))")
+    print(io, "(", rs.c, ")*exp(", rs.p, ")*sqrt(π)/(2*sqrt(", rs.A,
+          "))*erfi(sqrt(", rs.A, ")*(", rs.arg, "))")
 
 function Base.show(io::IO, rs::ComplexGaussianPair)
     show(io, rs.first)
@@ -557,9 +557,9 @@ end
 function complex_rootsum_value(rs::ComplexGaussianTerm, z)
     A = term_value(rs.A, rs.var, z)
     iszero(A) && throw(RischError("Gaussian quadratic coefficient vanishes; reintegrate"))
-    s = sqrt(-A)
+    s = sqrt(A)
     term_value(rs.c, rs.var, z) * exp(term_value(rs.p, rs.var, z)) *
-        sqrt(π) / (2s) * erf(s * term_value(rs.arg, rs.var, z))
+        sqrt(π) / (2s) * erfi(s * term_value(rs.arg, rs.var, z))
 end
 
 function complex_rootsum_value(rs::ComplexGaussianPair, z)

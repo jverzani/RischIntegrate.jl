@@ -76,8 +76,9 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
     if domain === :complex
         (isempty(signs) && sign === nothing) || throw(ArgumentError(
             "signs and sign are not yet supported with domain = :complex"))
-        # (Expr answers tidied, complex_output.jl)
-        F = integrate_complex_variable(f, x; build = build, lift = lift, verify = verify)
+        # (real mode first where no branch is at stake, then the complex routes; Expr answers tidied, complex_output.jl)
+        F = complex_real_first(f, x; build = build, lift = lift, verify = verify)
+        F === nothing && (F = integrate_complex_variable(f, x; build = build, lift = lift, verify = verify))
         F isa ComplexIntegralWithRootSums ? (F = ComplexIntegralWithRootSums(tidy_complex_answer(F.elementary), F.rootsums,
                                                                             F.var, F.integrand)) :
                                             (F = tidy_complex_answer(F))

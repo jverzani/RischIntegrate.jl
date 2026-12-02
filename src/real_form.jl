@@ -84,6 +84,9 @@ function integrate_rewritten_expr(f, x, rw, active; build = nothing, lift = noth
     b0 = Builder(build === nothing ? auto_build(f, x) : build, lift === nothing ? auto_lift(f, x) : lift, x)
     function back(ex)                                   # Expr → the user's term type
         ex === :im && return b0.lift(im)
+        (ex === :π || ex === :pi) && !haskey(leaves, string(ex)) && return b0.lift(π)   # (π of an answer, as cterm writes it)
+        # (the variable, also when f has none: ∫ 1 dx = x)
+        (ex isa Symbol && string(ex) == xk && !haskey(leaves, xk)) && return x
         ex isa Symbol && return haskey(leaves, string(ex)) ? leaves[string(ex)] : ex === :ℯ ? mk(b0, :exp, b0.lift(1)) : ex
         ex isa Number && return b0.lift(ex)
         ex isa Expr && ex.head === :call || return ex

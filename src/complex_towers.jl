@@ -88,13 +88,20 @@ function complex_trigint_pair(T::Tower, q::SpecialTerm, r::SpecialTerm)
 end
 
 function complex_gaussian_term(bd::Builder, T::Tower, q::SpecialTerm)
-    s = mk(bd, :sqrt, mk(bd, :+, cterm(bd, -q.A), bd.lift(0im)))
+    # (∫ e^(A z²) = √π/(2√A) erfi(√A z), √A complex: one form for either sign of A, erfi throughout complex mode)
+    s = mk(bd, :sqrt, mk(bd, :+, cterm(bd, q.A), bd.lift(0im)))
     z = mk(bd, :*, s, tower_to_term(bd, T, q.z))
+    # (a term type without erfi, SymEngine say, which then evaluates it and throws: erfi(w) = -i erf(i w))
     core = try
-        mk(bd, :erf, z)
+        mk(bd, :erfi, z)
     catch err
-        err isa MethodError && err.f === erf || rethrow()
-        throw(RischNotImplemented("the symbolic frontend cannot represent the complex error function"))
+        (err isa MethodError && err.f === erfi) || err isa ArgumentError || rethrow()
+        try
+            mk(bd, :*, bd.lift(-im), mk(bd, :erf, mk(bd, :*, bd.lift(im), z)))
+        catch err2
+            (err2 isa MethodError && err2.f === erf) || err2 isa ArgumentError || rethrow()
+            throw(RischNotImplemented("the symbolic frontend cannot represent the error function"))
+        end
     end
     factor = mk(bd, :/, mk(bd, :sqrt, bd.lift(π)), mk(bd, :*, bd.lift(2), s))
     iszero(q.p) || (factor = mk(bd, :*, factor, mk(bd, :exp, cterm(bd, q.p))))
