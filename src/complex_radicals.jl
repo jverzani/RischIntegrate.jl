@@ -597,7 +597,7 @@ function integrate_complex_quadratic_sqrt(f, x; build = nothing, lift = nothing)
     abs(p) == Q(1, 2) || return nothing
     T, el = build_tower(u, string(x))
     C = ctype(T)
-    ((C === Q || real_param_field(C)) && isempty(T.levels) &&
+    (complex_param_field(C) && isempty(T.levels) &&
      isone(el.den) && degree(el.num) == 2) || return nothing
     q = el.num
     a, b, c = q.c[3], q.c[2], q.c[1]

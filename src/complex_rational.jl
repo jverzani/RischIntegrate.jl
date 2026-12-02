@@ -86,7 +86,7 @@ function integrate_complex_quadratic_rational(f, x; build = nothing, lift = noth
     combined = Expr(:call, :+, u, multiplier)
     T, _ = build_tower(combined, string(x); minimize = false)
     C = ctype(T)
-    ((C === Q || real_param_field(C)) && isempty(T.levels)) || return nothing
+    (complex_param_field(C) && isempty(T.levels)) || return nothing
     qf, pf = parse_tower(u, T), parse_tower(multiplier, T)
     (isone(qf.den) && degree(qf.num) == 2) || return nothing
     q = qf.num

@@ -700,7 +700,7 @@ end
     @test F isa Risch.ComplexIntegralWithRootSums
     @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
     @test dok(Risch.specialize_parameters(F, :a => -2), :(x*exp(-2*x^2)/(exp(3*(-2)*x^2)+exp(-2*x^2)+1)), :x)
-    for f in (:(exp(log(x))), :(exp(x^a)), :(exp(im*x^2)))
+    for f in (:(exp(log(x))), :(exp(x^a)))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -2005,5 +2005,16 @@ end
     for f in (:(1 / (x - im)), :(1 / (x - a * im)))
         s = string(Risch.risch_integrate(f, :x; build = b, lift = identity, domain = :complex))
         @test startswith(s, "log(") && !occursin("atan", s)
+    end
+end
+
+
+# i in square roots of quadratics and in Gaussians (constants ℚ(i), ℚ(i)(a, …))
+@testset "complex radicals and Gaussians with i" begin
+    for f in (:(1 / sqrt(x ^ 2 + im)), :(sqrt(x ^ 2 + im)), :(sqrt(im * x ^ 2 + 1)), :(x / sqrt(x ^ 2 + a * im)),
+              :(1 / ((x - 1) * sqrt(x ^ 2 + im))), :(exp(im * x ^ 2)), :(x ^ 2 * exp(im * a * x ^ 2)),
+              :(exp(im * x ^ 2 + x)), :(exp((1 + im) * x ^ 2)), :(sin(im * x)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test dok(F, f, :x)
     end
 end

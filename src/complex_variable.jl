@@ -31,7 +31,7 @@ function complex_tower_input(t, xk::String)
             u = ex === nothing ? args[1] : ex
             complex_rational_input(u) || return false
             T, _ = build_tower(u, xk)
-            return isempty(T.levels) && (ctype(T) === Q || real_param_field(ctype(T)))
+            return isempty(T.levels) && complex_param_field(ctype(T))
         elseif n === :^ && length(args) == 2
             p = leaf_rational(args[2])
             return p !== nothing && isinteger(p) && complex_tower_input(args[1], xk)
