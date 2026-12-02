@@ -7,36 +7,15 @@
 The antiderivative of the term `f` in the variable `x` (the function behind [`integrate`](@ref)).
 `build` and `lift` control how the answer is built as a term; `verify = false` skips the final
 check of the answer by differentiation (every answer is checked by default). Returns a term, or an
-[`IntegralWithRootSums`](@ref) or [`ComplexIntegralWithRootSums`](@ref);
+[`IntegralWithRootSums`](@ref) (or, with `domain = :complex`, a
+[`RischIntegrate.ComplexIntegralWithRootSums`](@ref));
 throws [`NotElementary`](@ref) or [`RischNotImplemented`](@ref).
 
-`domain = :complex` requests a local antiderivative for a complex integration variable, with generic
-real parameters. This experimental route supports rational functions, single rational powers of affine functions, and square roots or
-reciprocal square roots of quadratics over the real parameter field. Quadratic radicals can be
-multiplied by rational functions of `x`; affine powers can be multiplied by polynomials in `x`
-over the real parameter field. Rational expressions in a single square root of a squarefree quadratic with rational
-coefficients are also supported. It also supports some elementary tower integrals built from arithmetic combinations of `exp`,
-trigonometric and hyperbolic functions with rational arguments, or independent and nested
-logarithms whose written values can be preserved without branch-dependent identities. Some mixed
-logarithmic and meromorphic towers, including some logarithms of exponentials, are also supported.
-Some functions of principal roots of affine expressions are supported by branch-preserving substitution.
-Some additional rational-power multipliers are solved by an exact differential equation that retains
-the written power. An isolated `log(exp(u))` retains its locally constant branch correction.
-Some products of `atan`, `asin`, or `acos` of rational arguments and their positive integer powers
-are integrated by parts, retaining the written inverse function and its principal branch.
-Selected reciprocal inverse-trigonometric functions, inverse functions of affine radicals or
-exponentials, and `exp(atan(u))` with a rational quadratic-radical multiplier are also supported.
-Some Gaussian
-exponentials and trigonometric functions with quadratic arguments are returned using `erf`, with
-generic nonzero quadratic coefficient. Some exponential, sine, and cosine integrals and dilogarithms are returned as callable
-complex special-function terms; `sinint` is entire, while the others have local principal branches.
-Algebraic poles may produce
-`ComplexIntegralWithRootSums` rather than a symbolic frontend term, as can unresolved tower residues.
-Explicit sums and differences of supported integrands are integrated term by term. Other cases
-raise `RischNotImplemented`. The answer
-differentiates to `f` wherever its branches and `f` are analytic. Rational results are checked
-exactly even when `verify = false`, as are tower results; the radical rules are verified by construction.
-Definite and contour integrals are not supported in this mode.
+`domain = :complex` (experimental) asks for a local antiderivative in a complex variable `x`, with generic real
+parameters; every answer is checked numerically as a holomorphic derivative. Rational functions, powers and
+radicals, exp/log towers, Gaussians and some special functions are supported; see "A complex integration variable"
+in the usage notes for the table and its limits. An answer that needs a residue sum or a special function without a
+complex Julia method is a [`RischIntegrate.ComplexIntegralWithRootSums`](@ref).
 
 `timeout` (seconds) limits the whole call, the answer's check and every retry and nested integral included; past
 it the call throws [`TimedOut`](@ref), which (like `RischNotImplemented`) means no answer and no decision, never

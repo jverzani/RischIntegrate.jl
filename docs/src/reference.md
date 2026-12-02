@@ -5,6 +5,9 @@ integrate
 @integrate
 RischIntegrate.risch_integrate
 RischIntegrate.IntegralWithRootSums
+RischIntegrate.ComplexIntegralWithRootSums
+RischIntegrate.rename_parameters
+RischIntegrate.specialize_parameters
 RischIntegrate.RootSum
 RischIntegrate.TermRootSum
 RischIntegrate.NotElementary

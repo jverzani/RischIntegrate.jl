@@ -16,7 +16,8 @@ in the variables, which are names; other names in `f` are parameters. Use `\$v` 
 value of a variable `v`. The bounds `a`, `b` and the keyword values are evaluated as usual.
 
 * `x`: the indefinite integral, an `Expr` (or an [`IntegralWithRootSums`](@ref
-  RischIntegrate.IntegralWithRootSums) or [`ComplexIntegralWithRootSums`](@ref));
+  RischIntegrate.IntegralWithRootSums), or with `domain = :complex` a
+  [`RischIntegrate.ComplexIntegralWithRootSums`](@ref));
 * `x, y, …`: iterated, ∫ … (∫ f dx) dy …;
 * `(x, a, b)`: definite, F(b) - F(a): a number when it evaluates to one, else an `Expr` (with
   parameters, or symbolic bounds). The bounds are evaluated, so a bound in a variable of a later
