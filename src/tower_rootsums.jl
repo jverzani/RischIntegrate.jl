@@ -218,3 +218,7 @@ function csqrt_term(b::Builder, c::Frac{<:UPoly})
     isone(sd) ? nt : mk(b, :/, nt, cterm(b, sd))
 end
 csqrt_term(b::Builder, c) = mk(b, :sqrt, cterm(b, c))
+
+# a field of complex-mode rational integration: ℚ, ℚ(i), or a rational function field over either (domain = :complex
+# accepts i in the integrand: the user opted into a complex variable)
+complex_param_field(::Type{C}) where {C} = C === Q || C === QI || (is_tfield(C) && (C <: Frac || C <: CF) && cbase(C) in (Q, QI))

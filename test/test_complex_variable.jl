@@ -491,7 +491,8 @@ end
     @test_throws Risch.NotElementary @integrate(x * tan(x), x, domain = :complex)
     @test_throws Risch.RischNotImplemented @integrate(cbrt(x), x, domain = :complex)
     # (i in the integrand: the user opted into a complex variable)
-    @test dok(Risch.risch_integrate(:(im * x), :x; domain = :complex), :(im * x), :x)
+    @test dok(Risch.risch_integrate(:(im * x), :x; build = Risch.expr_build, lift = identity, domain = :complex),
+              :(im * x), :x)
     @test_throws Risch.RischNotImplemented @integrate(x, (x, 0, 1), domain = :complex)
     @test_throws Risch.RischNotImplemented Risch.integrate(1, (:x, 0, 1); domain = :complex)
     @test_throws ArgumentError Risch.risch_integrate(:x, :x; domain = :other)
@@ -1987,4 +1988,22 @@ end
     @test t(:(log(-2))) == :(log(2) + im * π)
     @test t(:(sqrt(a + $z0))) == :(sqrt(a + $z0))      # (kept: √a at a < 0)
     @test Core.eval(@__MODULE__, :(let a = -2.0; $(t(:(sqrt(a + $z0)))) end)) ≈ im * sqrt(2)
+end
+
+
+# i in the integrand (constants ℚ(i), ℚ(i)(a, …)): rational functions by Hermite reduction and logarithms over that
+# field, no real part taken; not through real mode (which writes ½ log(1 + x²) + i atan x for 1/(x - i))
+@testset "complex rational functions with i" begin
+    b = Risch.expr_build
+    for f in (:(im * a * x), :(1 / (x - a * im)), :(1 / (x - im)), :(x / (x ^ 2 + im)), :(1 / (x ^ 2 + a * im)),
+              :((x + im) / (x ^ 2 + a)), :(1 / ((x - im) * (x - a))), :(im / (x ^ 3 + x + 1)),
+              :((a + im * b) / (x ^ 2 + 1)), :(x / ((x - im) ^ 2 * (x + a))), :(exp(im * a * x)), :(sqrt(x + im)))
+        F = Risch.risch_integrate(f, :x; build = b, lift = identity, domain = :complex)
+        @test dok(F, f, :x)
+    end
+    # (one logarithm, not real mode's ½ log(1 + x²) + i atan x)
+    for f in (:(1 / (x - im)), :(1 / (x - a * im)))
+        s = string(Risch.risch_integrate(f, :x; build = b, lift = identity, domain = :complex))
+        @test startswith(s, "log(") && !occursin("atan", s)
+    end
 end

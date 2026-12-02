@@ -15,9 +15,7 @@ function complex_rational_input(t)
         n in (:+, :-, :*, :/, :inv) || return false
         return all(complex_rational_input, args)
     end
-    has_imag_unit(t) && return false
-    z = leaf_gaussian(t)
-    z === nothing || return iszero(imag(z))
+    # (i allowed: the constants are then ℚ(i) or ℚ(i)(t₁, …), complex mode takes no real part)
     true
 end
 
@@ -140,7 +138,7 @@ function integrate_complex_variable(f, x; build = nothing, lift = nothing, verif
         return F
     end
     T, el = build_tower(f, string(x))
-    (isempty(T.levels) && (ctype(T) === Q || real_param_field(ctype(T)))) || throw(RischNotImplemented(
+    (isempty(T.levels) && complex_param_field(ctype(T))) || throw(RischNotImplemented(
         "complex-variable integration requires a rational function over a real parameter field"))
     bd = Builder(build === nothing ? auto_build(f, x) : build,
                  lift === nothing ? auto_lift(f, x) : lift, x, T.consts)

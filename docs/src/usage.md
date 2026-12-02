@@ -170,7 +170,7 @@ the real axis, with the derivative taken in two directions, so that a point on a
 
 | Integrand | Support | Answer |
 |---|---|---|
-| Rational functions, real parameters | yes | logarithms and `atan`; a RootSum object for algebraic poles |
+| Rational functions, real parameters, with or without `im` (`1/(x - a*im)`) | yes | logarithms (and `atan` without `im`); a RootSum object for algebraic poles |
 | `(a + b x)^p` times a polynomial; `u′ uᵖ`, `u′ exp(u)` (`cos(x) sqrt(2 + sin(x))`) | yes | the written power kept |
 | `√q`, `1/√q` (`q` quadratic) times rational functions; rational functions of one `√q` | yes | logarithms, the written root kept |
 | Functions of a principal root of an affine expression (`sin(√(1+x))/√(1+x)`, `exp(√x)`) | some | substitution in the root |
@@ -181,8 +181,10 @@ the real axis, with the derivative taken in two directions, so that a point on a
 | `atan`, `asin`, `acos` of rational arguments (powers up to three), by parts | some | the inverse function kept |
 | Sums | term by term | every term must be supported |
 
-Not supported: definite and contour integrals, complex parameters, the `signs` and `sign` keywords, and further
-integration of a RootSum object. An unsupported input raises `RischNotImplemented`. Parameter values that make a
+The imaginary unit `im` may appear in the integrand: in rational functions throughout, and elsewhere where a route
+already takes it (`exp(im*a*x)`, `sqrt(x + im)`), not yet in square roots of quadratics or Gaussians. Parameters are
+still real values. Not supported: definite and contour integrals, complex parameter values, the `signs` and `sign`
+keywords, and further integration of a RootSum object. An unsupported input raises `RischNotImplemented`. Parameter values that make a
 denominator, a slope, a leading coefficient or a discriminant vanish, or make poles coincide, are exceptional:
 specialize the integrand and integrate again.
 

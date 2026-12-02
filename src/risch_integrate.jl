@@ -78,7 +78,10 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
             "signs and sign are not yet supported with domain = :complex"))
         # (real mode first where no branch is at stake, then the complex routes; Expr answers tidied, complex_output.jl)
         F = complex_real_first(f, x; build = build, lift = lift, verify = verify)
-        F === nothing && (F = integrate_complex_variable(f, x; build = build, lift = lift, verify = verify))
+        # (complex constants, i, written as they are: COMPLEX_OUT lifts real mode's guard on the real-form output)
+        F === nothing && (F = Base.ScopedValues.with(COMPLEX_OUT => true) do
+            integrate_complex_variable(f, x; build = build, lift = lift, verify = verify)
+        end)
         F isa ComplexIntegralWithRootSums ? (F = ComplexIntegralWithRootSums(tidy_complex_answer(F.elementary), F.rootsums,
                                                                             F.var, F.integrand)) :
                                             (F = tidy_complex_answer(F))
@@ -1129,7 +1132,7 @@ function integrate_built(T::Tower, el, bd::Builder, verify::Bool; pos = nothing,
         if L > 0
             throw(RischNotImplemented("complex-variable tower integration is not yet implemented for this route"))
         end
-        (ctype(T) === Q || real_param_field(ctype(T))) || throw(RischNotImplemented(
+        complex_param_field(ctype(T)) || throw(RischNotImplemented(
             "complex-variable integration requires a rational function over a real parameter field"))
         return integrate_rational_built(T, el, bd, verify; pos = pos)
     end

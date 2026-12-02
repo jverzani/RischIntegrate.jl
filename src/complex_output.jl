@@ -35,6 +35,9 @@ function complex_real_first(f, x; build, lift, verify::Bool)
     # (no parameters: real mode chooses forms by their signs, erfi(√a x) for a > 0 or atan vs atanh, where complex mode
     # answers for every real value at once)
     (real_first_input(f) && !has_param_not_i(f, string(x))) || return nothing
+    # (nor with i: real mode integrates over ℚ(i) and takes real and imaginary parts, ½ log(1 + x²) + i atan x for
+    # 1/(x - i), where complex mode writes log(x - i))
+    has_imag_unit(f) && return nothing
     # (Expr input with the caller's own build: integrate_rewritten_expr returns an Expr answer as it is, which would
     # skip that build)
     (f isa Expr && build !== nothing && build !== expr_build) && return nothing
