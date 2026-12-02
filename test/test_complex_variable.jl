@@ -2051,3 +2051,15 @@ end
         end
     end
 end
+
+# the answer check of domain = :complex (complex_check.jl): F′ = f as a holomorphic derivative, points near a
+# cut of F skipped, a wrong answer refused
+@testset "complex answer check" begin
+    @test Risch.complex_answer_ok(:(1 / x), :(log(x)), "x")
+    @test Risch.complex_answer_ok(:(1 / sqrt(1 - x ^ 2)), :(asin(x)), "x")
+    @test Risch.complex_answer_ok(:(exp(x) / x), :(expinti(x)), "x")
+    @test Risch.complex_answer_ok(:(a / (x ^ 2 + a ^ 2)), :(atan(x / a)), "x")
+    @test !Risch.complex_answer_ok(:(1 / x), :(log(x) + x), "x")
+    @test !Risch.complex_answer_ok(:(sin(x)), :(cos(x)), "x")
+    @test !Risch.complex_answer_ok(:(1 / (x ^ 2 + a)), :(atan(x / a)), "x")
+end
