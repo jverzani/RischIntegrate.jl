@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Usage — RischIntegrate.jl</title>
-  <link rel="stylesheet" href="../assets/materialdocs.css?v=fd319335">
+  <link rel="stylesheet" href="../assets/materialdocs.css?v=9bb7c61f">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <meta name="title" content="Usage — RischIntegrate.jl">
   <meta property="og:title" content="Usage — RischIntegrate.jl">
@@ -59,7 +59,7 @@ integrate(ex, x, y, …)           # iterated: ∫ … (∫ ex dx) dy …
 integrate(ex, (x, a, b), …)      # definite: F(b) - F(a), possibly iterated</code></pre>
 </div>
 <p>The answer is a term of the same package as <code class="md-code-inline">ex</code> (without a constant of integration), or an <a href="../reference/#RischIntegrate.IntegralWithRootSums"><code class="md-code-inline">IntegralWithRootSums</code></a> when the logarithmic part of the Risch algorithm needs the roots of a polynomial of degree greater than 2.</p>
-<p>Computing the first integral of a session can take a while. The package precompiles common routes on <code class="md-code-inline">Expr</code> terms; most of that compiled code is shared by every term type, but code specific to another term type is compiled when first needed.</p>
+<p>The time to compute the first integral in a session can take a while. The package precompiles common routes on <code class="md-code-inline">Expr</code> terms; most of that compiled code is shared by every term type, but code specific to another term type is compiled when first needed.</p>
 <h2 id="Examples-with-different-symbolic-systems" class="md-heading">Examples with different symbolic systems<a href="#Examples-with-different-symbolic-systems" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
 <h3 id="SymEngine.jl" class="md-heading">SymEngine.jl<a href="#SymEngine.jl" class="md-heading-anchor" aria-label="Link to this section">#</a></h3>
 <div class="md-multi-output">
@@ -158,7 +158,7 @@ integrate(log(x)^2, x)</code></pre>
 <pre><code class="language-julia">integrate(1 / (x * sqrt(x^2 + 1)), x)</code></pre>
 </div>
 <div class="md-math md-math-display">
-\[\frac{\log\left( \left|\left( \sqrt{x^{2} + 1} + x - 1 \right)^{2}\right| \right)}{2} - \log\left( \sqrt{x^{2} + 1} + x + 1 \right)\]
+\[\frac{\log\left( \left( \sqrt{x^{2} + 1} + x - 1 \right)^{2} \right)}{2} - \log\left( \sqrt{x^{2} + 1} + x + 1 \right)\]
 </div>
 </div>
 <div class="md-multi-output">
@@ -451,6 +451,6 @@ document.querySelectorAll('.md-math').forEach(function (el) {
 });</script>
   <script src="../siteinfo.js"></script>
   <script src="../../versions.js"></script>
-  <script src="../assets/materialdocs.js?v=fd319335"></script>
+  <script src="../assets/materialdocs.js?v=9bb7c61f"></script>
 </body>
 </html>
