@@ -74,8 +74,8 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
     end
     check_deadline()
     if domain === :complex
-        (isempty(signs) && sign === nothing) || throw(ArgumentError(
-            "signs and sign are not yet supported with domain = :complex"))
+        # (signs and sign ignored: complex mode writes one answer for every real value of the parameters, where real
+        # mode uses signs to choose a real form; SymJ passes its assumptions as a sign oracle on every call)
         # (real mode first where no branch is at stake, then the complex routes; Expr answers tidied, complex_output.jl)
         F = complex_real_first(f, x; build = build, lift = lift, verify = verify)
         # (complex constants, i, written as they are: COMPLEX_OUT lifts real mode's guard on the real-form output)

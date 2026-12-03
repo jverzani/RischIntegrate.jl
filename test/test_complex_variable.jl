@@ -497,7 +497,13 @@ end
     @test_throws Risch.RischNotImplemented Risch.integrate(1, (:x, 0, 1); domain = :complex)
     @test_throws ArgumentError Risch.risch_integrate(:x, :x; domain = :other)
     @test_throws ArgumentError @integrate(x, (x, 0, 1), domain = :other)
-    @test_throws ArgumentError Risch.risch_integrate(:x, :x; domain = :complex, signs = [:a => :positive])
+    # (signs and sign ignored in complex mode: SymJ passes its assumptions as a sign oracle on every call)
+    @test string(Risch.risch_integrate(:(1 / x), :x; build = Risch.expr_build, lift = identity, domain = :complex,
+                                       signs = [:a => :positive])) == "log(x)"
+    @test string(Risch.risch_integrate(:(1 / (x ^ 2 + a)), :x; build = Risch.expr_build, lift = identity,
+                                       domain = :complex, sign = p -> 1)) ==
+          string(Risch.risch_integrate(:(1 / (x ^ 2 + a)), :x; build = Risch.expr_build, lift = identity,
+                                       domain = :complex))
     @test_throws Risch.TimedOut Risch.risch_integrate(:x, :x; domain = :complex, timeout = 0)
     @test_throws Risch.RischNotImplemented Risch.in_call_state() do
         Risch.risch_integrate(:(sqrt(-1 - x^3)), :x; domain = :complex)
