@@ -497,6 +497,11 @@ end
     @test_throws Risch.RischNotImplemented Risch.integrate(1, (:x, 0, 1); domain = :complex)
     @test_throws ArgumentError Risch.risch_integrate(:x, :x; domain = :other)
     @test_throws ArgumentError @integrate(x, (x, 0, 1), domain = :other)
+    # (the imaginary unit as a term type writes it, SymJ's (-1)^(1/2), or sqrt(-1): a constant, not a radical)
+    for f in (:(1 / (x - (-1) ^ (1 // 2))), :(1 / (x - sqrt(-1))), :(1 / (x - (a + b * (-1) ^ (1 // 2)))),
+              :(exp((-1) ^ (1 // 2) * x)), :(1 / sqrt(x ^ 2 + (-1) ^ (1 // 2))), :(exp((-1) ^ (1 // 2) * x ^ 2)))
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
     # (signs and sign ignored in complex mode: SymJ passes its assumptions as a sign oracle on every call)
     @test string(Risch.risch_integrate(:(1 / x), :x; build = Risch.expr_build, lift = identity, domain = :complex,
                                        signs = [:a => :positive])) == "log(x)"
