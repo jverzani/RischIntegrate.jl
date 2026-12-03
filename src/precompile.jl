@@ -22,18 +22,15 @@
                 :(sin(a * x + b) * c), :(sin(a * x) * cos(b * x) * c), :(exp(a * x) * sin(b * x + c)),
                 :(sqrt(a + b * x) * (c + x)), :(atan(a * x + b) * c), :(x / (a + b * x)^2 + c),
                 :(log(a + b * x) / (c + d * x)), :(atan(a + b * x) / (c + d * x)), :(sin(a + b * x) * sin(c + d * x)),
-                # (routes a first call still compiled after this workload, 0.2–10 s each, which made SymJIntegrate's
-                # 0.5 s quick try of RischIntegrate fail in a fresh session; its bench/risch_precompile_gaps.jl. Each
-                # runs in 0.25 s or less once compiled, 0.75 s together)
+                # (routes a first call still compiled after this workload, 1.1–9 s each, which made SymJIntegrate's
+                # 0.5 s quick try of RischIntegrate fail in a fresh session; its bench/risch_precompile_gaps.jl. The ten
+                # largest of its twenty: all twenty made precompilation 55% longer, 70 s to 108 s)
                 :((a * csc(x))^m * (b * cot(x))^n), :(1 / (3 * cos(x) + 4 * sin(x) + 6)),
                 :(cosh(x) * log(cosh(x)^2 + 1)^2), :(1 / (1 + 2 * cos(x))),
                 :(((sqrt(3) - 3) * x^4 - 2 * sqrt(3) + 3) / (x^8 - x^4 + 1)), :(cos(x) * exp(2 * sin(x))),
                 :(sqrt(x^4 + 1) / (1 - x^4)), :((5 - x) / ((2x + 3)^3 * sqrt(3 * x^2 + 2))),
                 :(((2n * (p + 1) + 1) * c * x^(2n) + b * (n * p + n + 1) * x^n + a) * (b * x^n + c * x^(2n) + a)^p),
-                :(1 / (coth(x)^3 + 1)), :(b^2 * sqrt(b * x) * (d * x + c)^n * (f * x + e) * x^2),
-                :(tan(x) * sqrt(tan(x)^4 + 1)), :(asin(a * x)^3 / x^3), :(sqrt(a + a * cosh(x)) * x^3),
-                :(x / (a + b * cos(x)^2)^2), :(1 / x + (1 / x + 1) / (x + log(x))^(3 // 2)),
-                :(sqrt(3 - x^2) / x), :(1 / (1 + cos(x) / 2)), :(1 / log(x)^(1 + n)), :(exp(acsc(a * x)))]
+                :(1 / (coth(x)^3 + 1))]
     @compile_workload begin
         for f in workload
             try
