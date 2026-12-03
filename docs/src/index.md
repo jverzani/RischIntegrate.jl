@@ -38,7 +38,7 @@ integrate(1 / (x^3 + 1), x)
 ```
 
 The entry points are [`integrate`](@ref), for the terms of a symbolic package, and the macro
-[`@integrate`](@ref), for Julia expressions.
+[`@integrate`](@ref), for integration using Julia expressions.
 
 ## Without a symbolic package: `@integrate`
 
@@ -48,10 +48,6 @@ Julia **`Expr`**, not a term of a symbolic package:
 ```@example macro
 using RischIntegrate
 F = @integrate(x * exp(x), x)
-```
-
-```@example macro
-typeof(F)
 ```
 
 Being an `Expr`, the answer can be evaluated, or turned into a function:

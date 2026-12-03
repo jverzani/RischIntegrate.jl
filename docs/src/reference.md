@@ -1,9 +1,9 @@
 # Reference
 
 ```@docs
-integrate
-@integrate
 RischIntegrate.risch_integrate
+@integrate
+integrate
 RischIntegrate.IntegralWithRootSums
 RischIntegrate.ComplexIntegralWithRootSums
 RischIntegrate.rename_parameters
