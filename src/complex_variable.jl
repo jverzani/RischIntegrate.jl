@@ -5,6 +5,8 @@
 # ---------------------------------------------------------------------------
 # Do not send unsupported inputs through real-variable fallbacks, whose branch identities may not hold in ℂ.
 function complex_rational_input(t)
+    # (the imaginary unit however the term type writes it, SymJ's (-1)^(1/2) or sqrt(-1): a constant, not a radical)
+    is_imag_unit(t) && return true
     if safe_iscall(t) && !isempty(arguments(t))
         n, args = opname(operation(t)), arguments(t)
         if n === :^

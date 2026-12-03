@@ -176,7 +176,7 @@ the real axis, with the derivative taken in two directions, so that a point on a
 | Functions of a principal root of an affine expression (`sin(√(1+x))/√(1+x)`, `exp(√x)`) | some | substitution in the root |
 | Nested square roots matched by the chain rule | some | each written root kept |
 | `exp`, trigonometric and hyperbolic functions of rational arguments; logarithms; mixed towers (`exp(x) log(x)`) | some | the Risch algorithm in the tower |
-| Gaussians `exp(a x² + b x + c)`, `sin`, `cos` of quadratics | yes | `erf` with complex coefficients |
+| Gaussians `exp(a x² + b x + c)`, `sin`, `cos` of quadratics | yes | `erfi(√a x + …)` with a complex `√a`, one form for either sign of `a` (`-i erf(i …)` for a term type without `erfi`, such as SymEngine) |
 | Exponential, sine, cosine integrals and dilogarithms (`exp(x)/x`, `sin(x)/x`, `1/log(x)`, `log(x)/(x + 1)`) | some | a RootSum object holding the term |
 | `atan`, `asin`, `acos` of rational arguments (powers up to three), by parts | some | the inverse function kept |
 | Sums | term by term | every term must be supported |
@@ -185,8 +185,10 @@ The imaginary unit `im` may appear in the integrand: in rational functions, squa
 (`1/sqrt(x^2 + im)`), Gaussians (`exp(im*x^2)`) and exp/trig towers (`exp(im*a*x)`). Parameters are real values; a
 complex parameter is written with two real ones, `a + b*im`, as in `integrate(1/(x - (a + b*im)), x; domain =
 :complex)`, which gives `log(x - a - b*im)`. A future release might allow parameters to be taken as generic complex
-values instead. Not supported: definite and contour integrals, complex parameter values, the `signs` and `sign`
-keywords, and further integration of a RootSum object. An unsupported input raises `RischNotImplemented`. Parameter values that make a
+values instead. The `signs` and `sign` keywords are accepted and ignored: one answer holds for every real value of
+the parameters, so there is no real form to choose (a front end such as SymJ passes its assumptions as `sign` on
+every call). Not supported: definite and contour integrals, complex parameter values, and further integration of a
+RootSum object. An unsupported input raises `RischNotImplemented`. Parameter values that make a
 denominator, a slope, a leading coefficient or a discriminant vanish, or make poles coincide, are exceptional:
 specialize the integrand and integrate again.
 
