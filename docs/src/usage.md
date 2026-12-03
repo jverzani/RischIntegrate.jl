@@ -9,7 +9,7 @@ integrate(ex, (x, a, b), …)      # definite: F(b) - F(a), possibly iterated
 The answer is a term of the same package as `ex` (without a constant of integration), or an
 [`IntegralWithRootSums`](@ref RischIntegrate.IntegralWithRootSums) when the logarithmic part of the Risch algorithm needs the roots of a polynomial of degree greater than 2.
 
-Computing the first integral of a session can take a while. The package precompiles common routes on `Expr` terms; most of that compiled code is shared by every term type, but code specific to another term type is compiled when first needed.
+The time to compute the first integral in a session can take a while. The package precompiles common routes on `Expr` terms; most of that compiled code is shared by every term type, but code specific to another term type is compiled when first needed.
 
 ```@setup latex
 # show the answers of the examples as typeset math
