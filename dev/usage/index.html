@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Usage — RischIntegrate.jl</title>
-  <link rel="stylesheet" href="../assets/materialdocs.css?v=ba56f5dc">
+  <link rel="stylesheet" href="../assets/materialdocs.css?v=148f6a63">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <meta name="title" content="Usage — RischIntegrate.jl">
   <meta property="og:title" content="Usage — RischIntegrate.jl">
@@ -56,10 +56,12 @@
 <button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
 <pre><code class="language-julia">integrate(ex, x)                 # indefinite integral
 integrate(ex, x, y, …)           # iterated: ∫ … (∫ ex dx) dy …
-integrate(ex, (x, a, b), …)      # definite: F(b) - F(a)</code></pre>
+integrate(ex, (x, a, b), …)      # definite: F(b) - F(a), possibly iterated</code></pre>
 </div>
-<p>The answer is a term of the same package as <code class="md-code-inline">ex</code> (without a constant of integration), or an <a href="../reference/#RischIntegrate.IntegralWithRootSums"><code class="md-code-inline">IntegralWithRootSums</code></a> when the logarithmic part needs the roots of a polynomial of degree greater than 2.</p>
-<h2 id="SymEngine.jl" class="md-heading">SymEngine.jl<a href="#SymEngine.jl" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
+<p>The answer is a term of the same package as <code class="md-code-inline">ex</code> (without a constant of integration), or an <a href="../reference/#RischIntegrate.IntegralWithRootSums"><code class="md-code-inline">IntegralWithRootSums</code></a> when the logarithmic part of the Risch algorithm needs the roots of a polynomial of degree greater than 2.</p>
+<p>The time to compute the first integral in a session can take a while. The package precompiles common routes on <code class="md-code-inline">Expr</code> terms; most of that compiled code is shared by every term type, but code specific to another term type is compiled when first needed.</p>
+<h2 id="Examples-with-different-symbolic-systems" class="md-heading">Examples with different symbolic systems<a href="#Examples-with-different-symbolic-systems" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
+<h3 id="SymEngine.jl" class="md-heading">SymEngine.jl<a href="#SymEngine.jl" class="md-heading-anchor" aria-label="Link to this section">#</a></h3>
 <div class="md-multi-output">
 <div class="md-code-block">
 <button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
@@ -100,40 +102,7 @@ integrate(x * exp(x), x)</code></pre>
 \[\frac{1}{4} x^{2} y^{2}\]
 </div>
 </div>
-<h2 id="SymJ.jl" class="md-heading">SymJ.jl<a href="#SymJ.jl" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
-<p><a href="https://github.com/jverzani/SymJ.jl">SymJ.jl</a> loads an extension with RischIntegrate. Its <code class="md-code-inline">integrate</code> method adds piecewise functions (<code class="md-code-inline">abs</code>, <code class="md-code-inline">sign</code>, <code class="md-code-inline">heaviside</code>), assumptions on the parameters (<code class="md-code-inline">assume = …</code>), and definite integrals split at the integrand&#39;s singular points:</p>
-<div class="md-multi-output">
-<div class="md-code-block">
-<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">using SymJ
-using RischIntegrate: integrate
-@syms x
-
-integrate(log(x)^2, x)</code></pre>
-</div>
-<div class="md-math md-math-display">
-\[-2 \cdot \log\left( x \right) \cdot x + \left( \log\left( x \right) \right)^{2} \cdot x + 2 \cdot x\]
-</div>
-</div>
-<div class="md-multi-output">
-<div class="md-code-block">
-<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">integrate(1 / (x * sqrt(x^2 + 1)), x)</code></pre>
-</div>
-<div class="md-math md-math-display">
-\[\frac{\log\left( \left|\left( \sqrt{x^{2} + 1} + x - 1 \right)^{2}\right| \right)}{2} - \log\left( \sqrt{x^{2} + 1} + x + 1 \right)\]
-</div>
-</div>
-<div class="md-multi-output">
-<div class="md-code-block">
-<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">integrate((5 - sin(x)) * sqrt(sin(x)^2 + cos(x)^2), (x, 0, π))   # mass of a half circle</code></pre>
-</div>
-<div class="md-math md-math-display">
-\[5 \cdot \pi - 2\]
-</div>
-</div>
-<h2 id="SymbolicUtils.jl" class="md-heading">SymbolicUtils.jl<a href="#SymbolicUtils.jl" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
+<h3 id="SymbolicUtils.jl" class="md-heading">SymbolicUtils.jl<a href="#SymbolicUtils.jl" class="md-heading-anchor" aria-label="Link to this section">#</a></h3>
 <p>SymbolicUtils terms implement the TermInterface methods and are integrated directly. Constants such as <code class="md-code-inline">sqrt(2)</code> are kept exact (they are built with <code class="md-code-inline">TermInterface.maketerm</code>; SymbolicUtils would otherwise evaluate <code class="md-code-inline">sqrt(2)</code> to a floating point number):</p>
 <div class="md-multi-output">
 <div class="md-code-block">
@@ -157,7 +126,7 @@ integrate(1 / (x^2 + 2), x)</code></pre>
 \[e^{a x} \left( \frac{ - \cos\left( x \right)}{1 + a^{2}} + \frac{a \sin\left( x \right)}{1 + a^{2}} \right)\]
 </div>
 </div>
-<h2 id="Symbolics.jl" class="md-heading">Symbolics.jl<a href="#Symbolics.jl" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
+<h3 id="Symbolics.jl" class="md-heading">Symbolics.jl<a href="#Symbolics.jl" class="md-heading-anchor" aria-label="Link to this section">#</a></h3>
 <p>Symbolics wraps its SymbolicUtils terms in <code class="md-code-inline">Num</code>, which does not implement the TermInterface methods: unwrap the integrand and the variable, and wrap the answer again.</p>
 <div class="md-code-block">
 <button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
@@ -168,7 +137,41 @@ using RischIntegrate: integrate
 ∫(f, x) = Num(integrate(Symbolics.unwrap(f), Symbolics.unwrap(x)))
 ∫(1 / (x^2 + 2), x)       # (1//2)*atan((1//2)*sqrt(2)*x)*sqrt(2)</code></pre>
 </div>
-<h2 id="Giac.jl" class="md-heading">Giac.jl<a href="#Giac.jl" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
+<h3 id="SymJ.jl" class="md-heading">SymJ.jl<a href="#SymJ.jl" class="md-heading-anchor" aria-label="Link to this section">#</a></h3>
+<p>Integration with <a href="https://github.com/jverzani/SymJ.jl">SymJ.jl</a> is provided by SymJIntegrate, which uses RischIntegrate and SymJOSR for performing integration. SymJIntegrate&#39;s <code class="md-code-inline">integrate</code> method adds piecewise functions (<code class="md-code-inline">abs</code>, <code class="md-code-inline">sign</code>, <code class="md-code-inline">heaviside</code>), assumptions on the parameters (<code class="md-code-inline">assume = …</code>), and definite integrals split at the integrand&#39;s singular points. That interface is recommended, but RischIntegrate&#39;s <code class="md-code-inline">integrate</code> also works on SymJ terms:</p>
+<div class="md-multi-output">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">using SymJ: @syms
+using RischIntegrate: integrate
+@syms x
+
+integrate(log(x)^2, x)</code></pre>
+</div>
+<div class="md-math md-math-display">
+\[-2 \cdot \log\left( x \right) \cdot x + \left( \log\left( x \right) \right)^{2} \cdot x + 2 \cdot x\]
+</div>
+</div>
+<div class="md-multi-output">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">integrate(1 / (x * sqrt(x^2 + 1)), x)</code></pre>
+</div>
+<div class="md-math md-math-display">
+\[\frac{\log\left( \left( \sqrt{x^{2} + 1} + x - 1 \right)^{2} \right)}{2} - \log\left( \sqrt{x^{2} + 1} + x + 1 \right)\]
+</div>
+</div>
+<div class="md-multi-output">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">integrate((5 - sin(x)) * sqrt(sin(x)^2 + cos(x)^2), (x, 0, π))   # mass of a half circle</code></pre>
+</div>
+<div class="md-math md-math-display">
+\[5 \cdot \pi - 2\]
+</div>
+</div>
+<p>(The load order matters: load SymJ before RischIntegrate to avoid loss of precompiled code.)</p>
+<h3 id="Giac.jl" class="md-heading">Giac.jl<a href="#Giac.jl" class="md-heading-anchor" aria-label="Link to this section">#</a></h3>
 <p>Giac terms implement the TermInterface methods (through Giac&#39;s TermInterface extension) and are integrated directly; Giac&#39;s <code class="md-code-inline">ln</code> is read as <code class="md-code-inline">log</code>:</p>
 <div class="md-code-block">
 <button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
@@ -179,8 +182,8 @@ using RischIntegrate: integrate
 integrate(log(x)^2, x)      # 2*x-2*x*ln(x)+x*ln(x)^2
 integrate(1 / (x^2 + 2), x) # 1/2*sqrt(2)*atan(sqrt(2)/2*x)</code></pre>
 </div>
-<h2 id="Expr-and-other-term-types" class="md-heading">Expr and other term types<a href="#Expr-and-other-term-types" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
-<p>The keywords <code class="md-code-inline">build</code> and <code class="md-code-inline">lift</code> say how the answer is built: <code class="md-code-inline">build(op, args...)</code> makes the term for the function <code class="md-code-inline">op</code> (<code class="md-code-inline">+</code>, <code class="md-code-inline">*</code>, <code class="md-code-inline">sqrt</code>, <code class="md-code-inline">log</code>, …) applied to the terms <code class="md-code-inline">args</code>, and <code class="md-code-inline">lift(n)</code> turns a Julia number into a term. By default operations are called as functions. For <code class="md-code-inline">Expr</code>:</p>
+<h3 id="Expr-and-other-term-types" class="md-heading">Expr and other term types<a href="#Expr-and-other-term-types" class="md-heading-anchor" aria-label="Link to this section">#</a></h3>
+<p>The keywords <code class="md-code-inline">build</code> and <code class="md-code-inline">lift</code> say how the answer is built: <code class="md-code-inline">build(op, args...)</code> makes the term for the function <code class="md-code-inline">op</code> (<code class="md-code-inline">+</code>, <code class="md-code-inline">*</code>, <code class="md-code-inline">sqrt</code>, <code class="md-code-inline">log</code>, …) applied to the terms <code class="md-code-inline">args</code> (similar to <code class="md-code-inline">TermInterface.maketerm</code>, but not the same), and <code class="md-code-inline">lift(n)</code> turns a Julia number into a term. By default operations are called as functions. For <code class="md-code-inline">Expr</code>:</p>
 <div class="md-multi-output">
 <div class="md-code-block">
 <button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
@@ -215,8 +218,18 @@ integrate(:(x * exp(x)), :x; build = build, lift = identity)</code></pre>
 </div>
 <pre class="md-output md-output-text"><code class="nohighlight ansi">0.15</code></pre>
 </div>
+<h2 id="Assumptions" class="md-heading">Assumptions<a href="#Assumptions" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
+<p>The package works with an integration variable and possibly symbolic parameters. The default assumptions on these are:</p>
+<ul>
+<li><p>the integration variable is assumed to be real <em>unless</em> the <code class="md-code-inline">domain</code> keyword argument is passed <code class="md-code-inline">:complex</code>—<code class="md-code-inline">:real</code> is the default.</p>
+</li>
+<li><p>the symbolic parameters are assumed to be real and <em>generic</em> valued (expressions involving them are nonzero). A complex parameter is written with two real ones, e.g., <code class="md-code-inline">a + b*im</code>.</p>
+</li>
+<li><p>Parameters can have sign assumptions specified through the <code class="md-code-inline">signs</code> or <code class="md-code-inline">sign</code> argument of <code class="md-code-inline">integrate</code> when the integration variable is real.</p>
+</li>
+</ul>
 <h2 id="What-an-answer-means" class="md-heading">What an answer means<a href="#What-an-answer-means" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
-<p>An answer <code class="md-code-inline">F</code> to <code class="md-code-inline">integrate(f, x)</code> satisfies <code class="md-code-inline">F′ = f</code> as functions of a real <code class="md-code-inline">x</code>, on each interval where the integrand&#39;s radicals are real (their radicands positive) and that contains no pole of <code class="md-code-inline">f</code> or <code class="md-code-inline">F</code>. Other symbols are parameters, and the answer holds <strong>for every generic real value of them</strong>, not only for positive ones: <span class="md-math md-math-inline">\(∫ 1/(x^2 + a)\)</span> is <span class="md-math md-math-inline">\(\operatorname{atan}(x/\sqrt a)/\sqrt a\)</span>, correct for <span class="md-math md-math-inline">\(a &lt; 0\)</span> too, where <span class="md-math md-math-inline">\(\sqrt a\)</span> is imaginary.</p>
+<p>By default, an answer <code class="md-code-inline">F</code> to <code class="md-code-inline">integrate(f, x)</code> satisfies <code class="md-code-inline">F′ = f</code> as functions of a real <code class="md-code-inline">x</code>, on each interval where the integrand&#39;s radicals are real (their radicands positive) and that contains no pole of <code class="md-code-inline">f</code> or <code class="md-code-inline">F</code>. Other symbols are parameters, and the answer holds <strong>for every generic real value of them</strong>, not only for positive ones: <span class="md-math md-math-inline">\(∫ 1/(x^2 + a)\)</span> is <span class="md-math md-math-inline">\(\operatorname{atan}(x/\sqrt a)/\sqrt a\)</span>, correct for <span class="md-math md-math-inline">\(a &lt; 0\)</span> too, where <span class="md-math md-math-inline">\(\sqrt a\)</span> is imaginary.</p>
 <ul class="md-list-tight">
 <li><p>A logarithm <span class="md-math md-math-inline">\(\log w\)</span> of a negative <span class="md-math md-math-inline">\(w\)</span> differs from <span class="md-math md-math-inline">\(\log|w|\)</span> by the constant <span class="md-math md-math-inline">\(iπ\)</span>. Where a radical of a parameter is taken out, as in <span class="md-math md-math-inline">\((c\,V)^e = c^e V^e\)</span>, the answer carries the factor <span class="md-math md-math-inline">\((c\,V)^e/(c^e V^e)\)</span>, which is <span class="md-math md-math-inline">\(1\)</span> for <span class="md-math md-math-inline">\(c &gt; 0\)</span> and constant on each interval for any sign of <span class="md-math md-math-inline">\(c\)</span>.</p>
 </li>
@@ -225,6 +238,105 @@ integrate(:(x * exp(x)), :x; build = build, lift = identity)</code></pre>
 <li><p>Special functions follow the same rule where a single form exists for every sign. <span class="md-math md-math-inline">\(Li_2\)</span> answers hold on the interval next to the zero of the logarithm&#39;s argument, and <span class="md-math md-math-inline">\({}_2F_1\)</span> answers hold where the hypergeometric argument is below 1.</p>
 </li>
 </ul>
+<h3 id="RootSums" class="md-heading">RootSums<a href="#RootSums" class="md-heading-anchor" aria-label="Link to this section">#</a></h3>
+<p>When the residues of the logarithmic part are algebraic of degree greater than 2, the answer is an <a href="../reference/#RischIntegrate.IntegralWithRootSums"><code class="md-code-inline">IntegralWithRootSums</code></a>: an elementary term plus sums over the roots of a polynomial. It can be evaluated numerically; the logarithms are continued along the real line, so <code class="md-code-inline">F(b) - F(a)</code> is a definite integral:</p>
+<div class="md-multi-output">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">F = integrate(1 / (x^5 + x + 1), x)</code></pre>
+</div>
+<pre class="md-output md-output-text"><code class="nohighlight ansi">(5/21)*sqrt(3)*atan(sqrt(3)*(1/3 + (2/3)*x)) + (-1/14)*log(1 + x + x^2) + RootSum(α -&gt; α*log(x + (-644/25*α^2 + 253/25*α + 16/25)), α^3 - 1/7*α^2 - 12/161*α - 1/161 = 0)</code></pre>
+</div>
+<div class="md-multi-output">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">F(2.0) - F(1.0)</code></pre>
+</div>
+<pre class="md-output md-output-text"><code class="nohighlight ansi">0.12705252340768314</code></pre>
+</div>
+<p>An answer with parameters is evaluated with values for them, as pairs after the variable&#39;s (real values):</p>
+<div class="md-multi-output">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">@vars a b
+G = integrate(1 / (x^4 + a * x + b), x)
+G(x =&gt; 2.0, a =&gt; 1.0, b =&gt; 3.0) - G(x =&gt; 1.0, a =&gt; 1.0, b =&gt; 3.0)</code></pre>
+</div>
+<pre class="md-output md-output-text"><code class="nohighlight ansi">0.11149474363024257</code></pre>
+</div>
+<h3 id="Answers-with-special-functions" class="md-heading">Answers with special functions<a href="#Answers-with-special-functions" class="md-heading-anchor" aria-label="Link to this section">#</a></h3>
+<p>Integrals that can be written with the special functions of <a href="https://github.com/JuliaMath/SpecialFunctions.jl">SpecialFunctions.jl</a> (<code class="md-code-inline">expinti</code>, <code class="md-code-inline">sinint</code>, <code class="md-code-inline">cosint</code>, <code class="md-code-inline">erf</code>, <code class="md-code-inline">erfi</code>) and <a href="https://github.com/Expander/PolyLog.jl">PolyLog.jl</a> (<code class="md-code-inline">li2</code>) are returned that way, when the term type has methods for them (SymbolicUtils does):</p>
+<div class="md-multi-output">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">integrate(exp(-x^2), x)</code></pre>
+</div>
+<div class="md-math md-math-display">
+\[\frac{1}{2} \mathrm{erf}\left( x \right) \sqrt{\pi}\]
+</div>
+</div>
+<div class="md-multi-output">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">integrate(sin(x) / x, x)</code></pre>
+</div>
+<div class="md-math md-math-display">
+\[\mathrm{sinint}\left( x \right)\]
+</div>
+</div>
+<div class="md-multi-output">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">integrate(log(x) / (1 + x), x)</code></pre>
+</div>
+<div class="md-math md-math-display">
+\[\mathrm{li2}\left( \frac{1}{1 + x} \right) + \frac{1}{2} \left( \log\left( 1 + x \right) \right)^{2}\]
+</div>
+</div>
+<h4 id="F" class="md-heading">₂F₁<a href="#F" class="md-heading-anchor" aria-label="Link to this section">#</a></h4>
+<p>For a radical of a binomial <code class="md-code-inline">α + βxⁿ</code> (<code class="md-code-inline">α &gt; 0</code>), the part of a non-elementary integral (in the Risch sense) that is left after the algebraic and logarithmic parts is written with Gauss&#39;s hypergeometric function (<code class="md-code-inline">HypergeometricFunctions._₂F₁</code>), as Rubi does: <code class="md-code-inline">∫ xᵐ(α + βxⁿ)^q dx = α^q x^(m+1)/(m+1) ₂F₁(-q, (m+1)/n; (m+1)/n + 1; -βxⁿ/α)</code>. The answer is an <code class="md-code-inline">IntegralWithRootSums</code> (the ₂F₁ terms are evaluated numerically):</p>
+<div class="md-multi-output">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">F = integrate(sqrt(x^3 + 1), x)</code></pre>
+</div>
+<pre class="md-output md-output-text"><code class="nohighlight ansi">(2/5)*x*sqrt(1 + x^3) + (3/5)*x*₂F₁(1/2, 1/3; 4/3; -x^3)</code></pre>
+</div>
+<div class="md-multi-output">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">F(2.0) - F(1.0)</code></pre>
+</div>
+<pre class="md-output md-output-text"><code class="nohighlight ansi">2.129861292662698</code></pre>
+</div>
+<p>Set <code class="md-code-inline">RischIntegrate.HYP_ANSWERS[] = false</code> to get <a href="../reference/#RischIntegrate.NotElementary"><code class="md-code-inline">NotElementary</code></a> instead.</p>
+<h3 id="Non-elementary-integrals" class="md-heading">Non-elementary integrals<a href="#Non-elementary-integrals" class="md-heading-anchor" aria-label="Link to this section">#</a></h3>
+<p>If the term type has no method for the special function (e.g. <code class="md-code-inline">sinint(x)</code> for a symbolic <code class="md-code-inline">x</code>), the call raises its <code class="md-code-inline">MethodError</code>. <a href="../reference/#RischIntegrate.NotElementary"><code class="md-code-inline">NotElementary</code></a> is thrown when the integral is proved to be non-elementary and has no such form:</p>
+<div class="md-multi-output">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">try
+    integrate(exp(x) / log(x)^2, x)
+catch e
+    sprint(showerror, e)
+end</code></pre>
+</div>
+<pre class="md-output md-output-text"><code class="nohighlight ansi">&quot;NotElementary: no elementary antiderivative: the residues of the integrand are not constants (residue criterion)&quot;</code></pre>
+</div>
+<p>A <a href="../reference/#RischIntegrate.RischNotImplemented"><code class="md-code-inline">RischNotImplemented</code></a> error is thrown when the integrand lies outside the cases implemented. For example a square root of a logarithm:</p>
+<div class="md-multi-output">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">try
+    integrate(sqrt(log(x)), x)
+catch e
+    sprint(showerror, e)
+end</code></pre>
+</div>
+<div class="md-math md-math-display">
+\[ - \frac{1}{2} \mathrm{erfi}\left( \sqrt{\log\left( x \right)} \right) \sqrt{\pi} + \sqrt{\log\left( x \right)} x\]
+</div>
+</div>
 <h2 id="A-complex-integration-variable-(experimental)" class="md-heading">A complex integration variable (experimental)<a href="#A-complex-integration-variable-(experimental)" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
 <p><code class="md-code-inline">integrate(f, x; domain = :complex)</code> (also <code class="md-code-inline">risch_integrate</code>, <code class="md-code-inline">@integrate</code>) asks for a local antiderivative in a complex variable <code class="md-code-inline">x</code>: <code class="md-code-inline">F′ = f</code> holds as a holomorphic derivative wherever <code class="md-code-inline">F</code>, <code class="md-code-inline">f</code> and their branches are analytic. Other symbols are parameters with generic real values. The default remains <code class="md-code-inline">domain = :real</code>.</p>
 <p>Every answer is checked numerically before it is returned (with <code class="md-code-inline">verify = true</code>, the default): <code class="md-code-inline">F′ = f</code> at points off the real axis, with the derivative taken in two directions, so that a point on a branch cut of <code class="md-code-inline">F</code> is not used.</p>
@@ -294,108 +406,11 @@ integrate(:(x * exp(x)), :x; build = build, lift = identity)</code></pre>
 <p>The imaginary unit <code class="md-code-inline">im</code> may appear in the integrand: in rational functions, square roots of quadratics (<code class="md-code-inline">1/sqrt(x^2 + im)</code>), Gaussians (<code class="md-code-inline">exp(im*x^2)</code>) and exp/trig towers (<code class="md-code-inline">exp(im*a*x)</code>). Parameters are real values; a complex parameter is written with two real ones, <code class="md-code-inline">a + b*im</code>, as in <code class="md-code-inline">integrate(1/(x - (a + b*im)), x; domain = :complex)</code>, which gives <code class="md-code-inline">log(x - a - b*im)</code>. A future release might allow parameters to be taken as generic complex values instead. The <code class="md-code-inline">signs</code> and <code class="md-code-inline">sign</code> keywords are accepted and ignored: one answer holds for every real value of the parameters, so there is no real form to choose (a front end such as SymJ passes its assumptions as <code class="md-code-inline">sign</code> on every call). Not supported: definite and contour integrals, complex parameter values, and further integration of a RootSum object. An unsupported input raises <code class="md-code-inline">RischNotImplemented</code>. Parameter values that make a denominator, a slope, a leading coefficient or a discriminant vanish, or make poles coincide, are exceptional: specialize the integrand and integrate again.</p>
 <p><strong>Branches.</strong> Written powers and logarithms are kept as written (<code class="md-code-inline">log(exp(u))</code> keeps its locally constant correction <code class="md-code-inline">x (log(exp(u)) - u)</code>), and logarithms are identified only when their arguments are equal. Answers use principal branches and may jump by constants across their cuts.</p>
 <p><strong>The RootSum object.</strong> When an answer needs a sum over the roots of a polynomial, or an exponential, sine or cosine integral or a dilogarithm (Julia&#39;s <code class="md-code-inline">expinti</code>, <code class="md-code-inline">sinint</code>, <code class="md-code-inline">cosint</code> have no complex methods), the result is a <code class="md-code-inline">RischIntegrate.ComplexIntegralWithRootSums</code>. Evaluate it as <code class="md-code-inline">F(z)</code> or <code class="md-code-inline">F(:x =&gt; z, :a =&gt; 2)</code> (real parameter values). For expression input, <code class="md-code-inline">RischIntegrate.rename_parameters(F, :a =&gt; :u)</code> and <code class="md-code-inline">RischIntegrate.specialize_parameters(F, :a =&gt; 2)</code> rename parameters or set exact rational values, and reject values that are exceptional. The object is not a symbolic term: it cannot be differentiated or integrated further.</p>
-<h2 id="Non-elementary-integrals" class="md-heading">Non-elementary integrals<a href="#Non-elementary-integrals" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
-<p>Integrals that can be written with the special functions of <a href="https://github.com/JuliaMath/SpecialFunctions.jl">SpecialFunctions.jl</a> (<code class="md-code-inline">expinti</code>, <code class="md-code-inline">sinint</code>, <code class="md-code-inline">cosint</code>, <code class="md-code-inline">erf</code>, <code class="md-code-inline">erfi</code>) and <a href="https://github.com/Expander/PolyLog.jl">PolyLog.jl</a> (<code class="md-code-inline">li2</code>) are returned that way, when the term type has methods for them (SymbolicUtils does):</p>
-<div class="md-multi-output">
-<div class="md-code-block">
-<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">integrate(exp(-x^2), x)</code></pre>
-</div>
-<div class="md-math md-math-display">
-\[\frac{1}{2} \mathrm{erf}\left( x \right) \sqrt{\pi}\]
-</div>
-</div>
-<div class="md-multi-output">
-<div class="md-code-block">
-<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">integrate(sin(x) / x, x)</code></pre>
-</div>
-<div class="md-math md-math-display">
-\[\mathrm{sinint}\left( x \right)\]
-</div>
-</div>
-<div class="md-multi-output">
-<div class="md-code-block">
-<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">integrate(log(x) / (1 + x), x)</code></pre>
-</div>
-<div class="md-math md-math-display">
-\[\mathrm{li2}\left( \frac{1}{1 + x} \right) + \frac{1}{2} \left( \log\left( 1 + x \right) \right)^{2}\]
-</div>
-</div>
-<p>If the term type has no method for the special function (e.g. <code class="md-code-inline">sinint(x)</code> for a symbolic <code class="md-code-inline">x</code>), the call raises its <code class="md-code-inline">MethodError</code>. <a href="../reference/#RischIntegrate.NotElementary"><code class="md-code-inline">NotElementary</code></a> is thrown when the integral is proved to be non-elementary and has no such form:</p>
-<div class="md-multi-output">
-<div class="md-code-block">
-<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">try
-    integrate(exp(x) / log(x)^2, x)
-catch e
-    sprint(showerror, e)
-end</code></pre>
-</div>
-<pre class="md-output md-output-text"><code class="nohighlight ansi">&quot;NotElementary: no elementary antiderivative: the residues of the integrand are not constants (residue criterion)&quot;</code></pre>
-</div>
-<p>and <a href="../reference/#RischIntegrate.RischNotImplemented"><code class="md-code-inline">RischNotImplemented</code></a> when the integrand lies outside the cases implemented, for example a square root of a logarithm:</p>
-<div class="md-multi-output">
-<div class="md-code-block">
-<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">try
-    integrate(sqrt(log(x)), x)
-catch e
-    sprint(showerror, e)
-end</code></pre>
-</div>
-<div class="md-math md-math-display">
-\[ - \frac{1}{2} \mathrm{erfi}\left( \sqrt{\log\left( x \right)} \right) \sqrt{\pi} + \sqrt{\log\left( x \right)} x\]
-</div>
-</div>
+<h2 id="Time-limits" class="md-heading">Time limits<a href="#Time-limits" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
 <p>A time limit in seconds, <code class="md-code-inline">timeout</code>, ends a long call with <a href="../reference/#RischIntegrate.TimedOut"><code class="md-code-inline">TimedOut</code></a>: no answer and no decision, as for <code class="md-code-inline">RischNotImplemented</code>. It covers the whole call, the answer&#39;s check included, and may be passed to <code class="md-code-inline">integrate</code> or <code class="md-code-inline">risch_integrate</code>. The call can overrun it by the length of one step that is not divided further (rarely more than a few seconds), and the time includes compilation, so the first calls of a session are slow:</p>
 <div class="md-code-block">
 <button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
 <pre><code class="language-julia">integrate(f, x; timeout = 10)       # an answer, NotElementary, RischNotImplemented, or TimedOut after about 10 s</code></pre>
-</div>
-<h2 id="Non-elementary-algebraic-integrals:-F" class="md-heading">Non-elementary algebraic integrals: ₂F₁<a href="#Non-elementary-algebraic-integrals:-F" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
-<p>For a radical of a binomial <code class="md-code-inline">α + βxⁿ</code> (<code class="md-code-inline">α &gt; 0</code>), the part of a non-elementary integral that is left after the algebraic and logarithmic parts is written with Gauss&#39;s hypergeometric function (<code class="md-code-inline">HypergeometricFunctions._₂F₁</code>), as Rubi does: <code class="md-code-inline">∫ xᵐ(α + βxⁿ)^q dx = α^q x^(m+1)/(m+1) ₂F₁(-q, (m+1)/n; (m+1)/n + 1; -βxⁿ/α)</code>. The answer is an <code class="md-code-inline">IntegralWithRootSums</code> (the ₂F₁ terms are evaluated numerically):</p>
-<div class="md-multi-output">
-<div class="md-code-block">
-<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">F = integrate(sqrt(x^3 + 1), x)</code></pre>
-</div>
-<pre class="md-output md-output-text"><code class="nohighlight ansi">(2/5)*x*sqrt(1 + x^3) + (3/5)*x*₂F₁(1/2, 1/3; 4/3; -x^3)</code></pre>
-</div>
-<div class="md-multi-output">
-<div class="md-code-block">
-<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">F(2.0) - F(1.0)</code></pre>
-</div>
-<pre class="md-output md-output-text"><code class="nohighlight ansi">2.129861292662698</code></pre>
-</div>
-<p>Set <code class="md-code-inline">RischIntegrate.HYP_ANSWERS[] = false</code> to get <a href="../reference/#RischIntegrate.NotElementary"><code class="md-code-inline">NotElementary</code></a> instead.</p>
-<h2 id="RootSums" class="md-heading">RootSums<a href="#RootSums" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
-<p>When the residues of the logarithmic part are algebraic of degree greater than 2, the answer is an <a href="../reference/#RischIntegrate.IntegralWithRootSums"><code class="md-code-inline">IntegralWithRootSums</code></a>: an elementary term plus sums over the roots of a polynomial. It can be evaluated numerically; the logarithms are continued along the real line, so <code class="md-code-inline">F(b) - F(a)</code> is a definite integral:</p>
-<div class="md-multi-output">
-<div class="md-code-block">
-<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">F = integrate(1 / (x^5 + x + 1), x)</code></pre>
-</div>
-<pre class="md-output md-output-text"><code class="nohighlight ansi">(5/21)*sqrt(3)*atan(sqrt(3)*(1/3 + (2/3)*x)) + (-1/14)*log(1 + x + x^2) + RootSum(α -&gt; α*log(x + (-644/25*α^2 + 253/25*α + 16/25)), α^3 - 1/7*α^2 - 12/161*α - 1/161 = 0)</code></pre>
-</div>
-<div class="md-multi-output">
-<div class="md-code-block">
-<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">F(2.0) - F(1.0)</code></pre>
-</div>
-<pre class="md-output md-output-text"><code class="nohighlight ansi">0.12705252340768314</code></pre>
-</div>
-<p>An answer with parameters is evaluated with values for them, as pairs after the variable&#39;s (real values):</p>
-<div class="md-multi-output">
-<div class="md-code-block">
-<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">@vars a b
-G = integrate(1 / (x^4 + a * x + b), x)
-G(x =&gt; 2.0, a =&gt; 1.0, b =&gt; 3.0) - G(x =&gt; 1.0, a =&gt; 1.0, b =&gt; 3.0)</code></pre>
-</div>
-<pre class="md-output md-output-text"><code class="nohighlight ansi">0.11149474363024257</code></pre>
 </div>
       </article>
       <footer class="md-footer">
@@ -405,17 +420,20 @@ G(x =&gt; 2.0, a =&gt; 1.0, b =&gt; 3.0) - G(x =&gt; 1.0, a =&gt; 1.0, b =&gt; 3
     <aside class="md-toc">
       <div class="md-toc-inner">
         <p class="md-toc-title">On this page</p>
-          <a class="md-toc-link md-toc-h2" href="#SymEngine.jl">SymEngine.jl</a>
-          <a class="md-toc-link md-toc-h2" href="#SymJ.jl">SymJ.jl</a>
-          <a class="md-toc-link md-toc-h2" href="#SymbolicUtils.jl">SymbolicUtils.jl</a>
-          <a class="md-toc-link md-toc-h2" href="#Symbolics.jl">Symbolics.jl</a>
-          <a class="md-toc-link md-toc-h2" href="#Giac.jl">Giac.jl</a>
-          <a class="md-toc-link md-toc-h2" href="#Expr-and-other-term-types">Expr and other term types</a>
+          <a class="md-toc-link md-toc-h2" href="#Examples-with-different-symbolic-systems">Examples with different symbolic systems</a>
+            <a class="md-toc-link md-toc-h3" href="#SymEngine.jl">SymEngine.jl</a>
+            <a class="md-toc-link md-toc-h3" href="#SymbolicUtils.jl">SymbolicUtils.jl</a>
+            <a class="md-toc-link md-toc-h3" href="#Symbolics.jl">Symbolics.jl</a>
+            <a class="md-toc-link md-toc-h3" href="#SymJ.jl">SymJ.jl</a>
+            <a class="md-toc-link md-toc-h3" href="#Giac.jl">Giac.jl</a>
+            <a class="md-toc-link md-toc-h3" href="#Expr-and-other-term-types">Expr and other term types</a>
+          <a class="md-toc-link md-toc-h2" href="#Assumptions">Assumptions</a>
           <a class="md-toc-link md-toc-h2" href="#What-an-answer-means">What an answer means</a>
+            <a class="md-toc-link md-toc-h3" href="#RootSums">RootSums</a>
+            <a class="md-toc-link md-toc-h3" href="#Answers-with-special-functions">Answers with special functions</a>
+            <a class="md-toc-link md-toc-h3" href="#Non-elementary-integrals">Non-elementary integrals</a>
           <a class="md-toc-link md-toc-h2" href="#A-complex-integration-variable-(experimental)">A complex integration variable (experimental)</a>
-          <a class="md-toc-link md-toc-h2" href="#Non-elementary-integrals">Non-elementary integrals</a>
-          <a class="md-toc-link md-toc-h2" href="#Non-elementary-algebraic-integrals:-F">Non-elementary algebraic integrals: ₂F₁</a>
-          <a class="md-toc-link md-toc-h2" href="#RootSums">RootSums</a>
+          <a class="md-toc-link md-toc-h2" href="#Time-limits">Time limits</a>
       </div>
     </aside>
   </div>
@@ -433,6 +451,6 @@ document.querySelectorAll('.md-math').forEach(function (el) {
 });</script>
   <script src="../siteinfo.js"></script>
   <script src="../../versions.js"></script>
-  <script src="../assets/materialdocs.js?v=ba56f5dc"></script>
+  <script src="../assets/materialdocs.js?v=148f6a63"></script>
 </body>
 </html>
