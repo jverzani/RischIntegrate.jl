@@ -3,12 +3,13 @@
 ```julia
 integrate(ex, x)                 # indefinite integral
 integrate(ex, x, y, …)           # iterated: ∫ … (∫ ex dx) dy …
-integrate(ex, (x, a, b), …)      # definite: F(b) - F(a)
+integrate(ex, (x, a, b), …)      # definite: F(b) - F(a), possibly iterated
 ```
 
 The answer is a term of the same package as `ex` (without a constant of integration), or an
-[`IntegralWithRootSums`](@ref RischIntegrate.IntegralWithRootSums) when the logarithmic part needs the roots of a polynomial of degree
-greater than 2.
+[`IntegralWithRootSums`](@ref RischIntegrate.IntegralWithRootSums) when the logarithmic part of the Risch algorithm needs the roots of a polynomial of degree greater than 2.
+
+The time to compute the first integral in a session can take a while. The package precompiles common routes on `Expr` terms; most of that compiled code is shared by every term type, but code specific to another term type is compiled when first needed.
 
 ```@setup latex
 # show the answers of the examples as typeset math
@@ -20,7 +21,9 @@ for T in (SymEngine.Basic, SymbolicUtils.BasicSymbolic)
 end
 ```
 
-## SymEngine.jl
+## Examples with different symbolic systems
+
+### SymEngine.jl
 
 ```@example symengine
 using SymEngine: @vars
@@ -42,29 +45,7 @@ integrate(sqrt(x) / (x - 1), x)           # radicals by substitution
 integrate(x * y, x, y)                     # iterated
 ```
 
-## SymJ.jl
-
-[SymJ.jl](https://github.com/jverzani/SymJ.jl) loads an extension with RischIntegrate. Its
-`integrate` method adds piecewise functions (`abs`, `sign`, `heaviside`), assumptions on the
-parameters (`assume = …`), and definite integrals split at the integrand's singular points:
-
-```@example symj
-using SymJ
-using RischIntegrate: integrate
-@syms x
-
-integrate(log(x)^2, x)
-```
-
-```@example symj
-integrate(1 / (x * sqrt(x^2 + 1)), x)
-```
-
-```@example symj
-integrate((5 - sin(x)) * sqrt(sin(x)^2 + cos(x)^2), (x, 0, π))   # mass of a half circle
-```
-
-## SymbolicUtils.jl
+### SymbolicUtils.jl
 
 SymbolicUtils terms implement the TermInterface methods and are integrated directly. Constants
 such as `sqrt(2)` are kept exact (they are built with `TermInterface.maketerm`; SymbolicUtils
@@ -82,7 +63,7 @@ integrate(1 / (x^2 + 2), x)
 integrate(exp(a * x) * sin(x), x)
 ```
 
-## Symbolics.jl
+### Symbolics.jl
 
 Symbolics wraps its SymbolicUtils terms in `Num`, which does not implement the TermInterface
 methods: unwrap the integrand and the variable, and wrap the answer again.
@@ -96,7 +77,31 @@ using RischIntegrate: integrate
 ∫(1 / (x^2 + 2), x)       # (1//2)*atan((1//2)*sqrt(2)*x)*sqrt(2)
 ```
 
-## Giac.jl
+### SymJ.jl
+
+Integration with [SymJ.jl](https://github.com/jverzani/SymJ.jl) is provided by SymJIntegrate, which uses RischIntegrate and SymJOSR for performing integration. SymJIntegrate's
+`integrate` method adds piecewise functions (`abs`, `sign`, `heaviside`), assumptions on the
+parameters (`assume = …`), and definite integrals split at the integrand's singular points. That interface is recommended, but RischIntegrate's `integrate` also works on SymJ terms:
+
+```@example symj
+using SymJ: @syms
+using RischIntegrate: integrate
+@syms x
+
+integrate(log(x)^2, x)
+```
+
+```@example symj
+integrate(1 / (x * sqrt(x^2 + 1)), x)
+```
+
+```@example symj
+integrate((5 - sin(x)) * sqrt(sin(x)^2 + cos(x)^2), (x, 0, π))   # mass of a half circle
+```
+
+(The load order matters: load SymJ before RischIntegrate to avoid loss of precompiled code.)
+
+### Giac.jl
 
 Giac terms implement the TermInterface methods (through Giac's TermInterface extension) and are
 integrated directly; Giac's `ln` is read as `log`:
@@ -110,10 +115,10 @@ integrate(log(x)^2, x)      # 2*x-2*x*ln(x)+x*ln(x)^2
 integrate(1 / (x^2 + 2), x) # 1/2*sqrt(2)*atan(sqrt(2)/2*x)
 ```
 
-## Expr and other term types
+### Expr and other term types
 
 The keywords `build` and `lift` say how the answer is built: `build(op, args...)` makes the term
-for the function `op` (`+`, `*`, `sqrt`, `log`, …) applied to the terms `args`, and `lift(n)`
+for the function `op` (`+`, `*`, `sqrt`, `log`, …) applied to the terms `args` (similar to `TermInterface.maketerm`, but not the same), and `lift(n)`
 turns a Julia number into a term. By default operations are called as functions. For `Expr`:
 
 ```@example expr
@@ -142,9 +147,19 @@ quoted. Over the region between y = x² and y = x for 0 ≤ x ≤ 1:
 @integrate(x + y, (y, :(x^2), :x), (x, 0, 1))
 ```
 
+## Assumptions
+
+The package works with an integration variable and possibly symbolic parameters. The default assumptions on these are:
+
+* the integration variable is assumed to be real *unless* the `domain` keyword argument is passed `:complex`---`:real` is the default.
+
+* the symbolic parameters are assumed to be real and *generic* valued (expressions involving them are nonzero). A complex parameter is written with two real ones, e.g., `a + b*im`.
+
+* Parameters can have sign assumptions specified through the `signs` or `sign` argument of `integrate` when the integration variable is real.
+
 ## What an answer means
 
-An answer `F` to `integrate(f, x)` satisfies `F′ = f` as functions of a real `x`, on each interval
+By default, an answer `F` to `integrate(f, x)` satisfies `F′ = f` as functions of a real `x`, on each interval
 where the integrand's radicals are real (their radicands positive) and that contains no pole of
 `f` or `F`. Other symbols are parameters, and the answer holds **for every generic real value of
 them**, not only for positive ones: ``∫ 1/(x^2 + a)`` is ``\operatorname{atan}(x/\sqrt a)/\sqrt a``,
@@ -158,6 +173,91 @@ correct for ``a < 0`` too, where ``\sqrt a`` is imaginary.
 - Special functions follow the same rule where a single form exists for every sign. ``Li_2`` answers
   hold on the interval next to the zero of the logarithm's argument, and ``{}_2F_1`` answers hold where
   the hypergeometric argument is below 1.
+
+### RootSums
+
+When the residues of the logarithmic part are algebraic of degree greater than 2, the answer is
+an [`IntegralWithRootSums`](@ref RischIntegrate.IntegralWithRootSums): an elementary term plus sums over the roots of a polynomial.
+It can be evaluated numerically; the logarithms are continued along the real line, so
+`F(b) - F(a)` is a definite integral:
+
+```@example symengine
+F = integrate(1 / (x^5 + x + 1), x)
+```
+
+```@example symengine
+F(2.0) - F(1.0)
+```
+
+An answer with parameters is evaluated with values for them, as pairs after the variable's (real values):
+
+```@example symengine
+@vars a b
+G = integrate(1 / (x^4 + a * x + b), x)
+G(x => 2.0, a => 1.0, b => 3.0) - G(x => 1.0, a => 1.0, b => 3.0)
+```
+
+### Answers with special functions
+
+Integrals that can be written with the special functions of
+[SpecialFunctions.jl](https://github.com/JuliaMath/SpecialFunctions.jl) (`expinti`, `sinint`,
+`cosint`, `erf`, `erfi`) and [PolyLog.jl](https://github.com/Expander/PolyLog.jl) (`li2`) are
+returned that way, when the term type has methods for them (SymbolicUtils does):
+
+```@example symbolicutils
+integrate(exp(-x^2), x)
+```
+
+```@example symbolicutils
+integrate(sin(x) / x, x)
+```
+
+```@example symbolicutils
+integrate(log(x) / (1 + x), x)
+```
+
+#### ₂F₁
+
+For a radical of a binomial `α + βxⁿ` (`α > 0`), the part of a non-elementary integral (in the Risch sense) that is left after
+the algebraic and logarithmic parts is written with Gauss's hypergeometric function
+(`HypergeometricFunctions._₂F₁`), as Rubi does:
+`∫ xᵐ(α + βxⁿ)^q dx = α^q x^(m+1)/(m+1) ₂F₁(-q, (m+1)/n; (m+1)/n + 1; -βxⁿ/α)`. The answer is an
+`IntegralWithRootSums` (the ₂F₁ terms are evaluated numerically):
+
+```@example symengine
+F = integrate(sqrt(x^3 + 1), x)
+```
+
+```@example symengine
+F(2.0) - F(1.0)
+```
+
+Set `RischIntegrate.HYP_ANSWERS[] = false` to get [`NotElementary`](@ref RischIntegrate.NotElementary) instead.
+
+### Non-elementary integrals
+
+If the term type has no method for the special function (e.g. `sinint(x)` for a symbolic `x`),
+the call raises its `MethodError`. [`NotElementary`](@ref RischIntegrate.NotElementary) is thrown
+when the integral is proved to be non-elementary and has no such form:
+
+```@example symbolicutils
+try
+    integrate(exp(x) / log(x)^2, x)
+catch e
+    sprint(showerror, e)
+end
+```
+
+A [`RischNotImplemented`](@ref RischIntegrate.RischNotImplemented) error is thrown when the integrand lies outside the cases implemented. For
+example a square root of a logarithm:
+
+```@example symbolicutils
+try
+    integrate(sqrt(log(x)), x)
+catch e
+    sprint(showerror, e)
+end
+```
 
 ## A complex integration variable (experimental)
 
@@ -203,47 +303,7 @@ For expression input, `RischIntegrate.rename_parameters(F, :a => :u)` and `Risch
 :a => 2)` rename parameters or set exact rational values, and reject values that are exceptional. The object is not a
 symbolic term: it cannot be differentiated or integrated further.
 
-## Non-elementary integrals
-
-Integrals that can be written with the special functions of
-[SpecialFunctions.jl](https://github.com/JuliaMath/SpecialFunctions.jl) (`expinti`, `sinint`,
-`cosint`, `erf`, `erfi`) and [PolyLog.jl](https://github.com/Expander/PolyLog.jl) (`li2`) are
-returned that way, when the term type has methods for them (SymbolicUtils does):
-
-```@example symbolicutils
-integrate(exp(-x^2), x)
-```
-
-```@example symbolicutils
-integrate(sin(x) / x, x)
-```
-
-```@example symbolicutils
-integrate(log(x) / (1 + x), x)
-```
-
-If the term type has no method for the special function (e.g. `sinint(x)` for a symbolic `x`),
-the call raises its `MethodError`. [`NotElementary`](@ref RischIntegrate.NotElementary) is thrown
-when the integral is proved to be non-elementary and has no such form:
-
-```@example symbolicutils
-try
-    integrate(exp(x) / log(x)^2, x)
-catch e
-    sprint(showerror, e)
-end
-```
-
-and [`RischNotImplemented`](@ref RischIntegrate.RischNotImplemented) when the integrand lies outside the cases implemented, for
-example a square root of a logarithm:
-
-```@example symbolicutils
-try
-    integrate(sqrt(log(x)), x)
-catch e
-    sprint(showerror, e)
-end
-```
+## Time limits
 
 A time limit in seconds, `timeout`, ends a long call with [`TimedOut`](@ref RischIntegrate.TimedOut): no answer and
 no decision, as for `RischNotImplemented`. It covers the whole call, the answer's check included, and may be passed
@@ -252,45 +312,4 @@ to `integrate` or `risch_integrate`. The call can overrun it by the length of on
 
 ```julia
 integrate(f, x; timeout = 10)       # an answer, NotElementary, RischNotImplemented, or TimedOut after about 10 s
-```
-
-## Non-elementary algebraic integrals: ₂F₁
-
-For a radical of a binomial `α + βxⁿ` (`α > 0`), the part of a non-elementary integral that is left after
-the algebraic and logarithmic parts is written with Gauss's hypergeometric function
-(`HypergeometricFunctions._₂F₁`), as Rubi does:
-`∫ xᵐ(α + βxⁿ)^q dx = α^q x^(m+1)/(m+1) ₂F₁(-q, (m+1)/n; (m+1)/n + 1; -βxⁿ/α)`. The answer is an
-`IntegralWithRootSums` (the ₂F₁ terms are evaluated numerically):
-
-```@example symengine
-F = integrate(sqrt(x^3 + 1), x)
-```
-
-```@example symengine
-F(2.0) - F(1.0)
-```
-
-Set `RischIntegrate.HYP_ANSWERS[] = false` to get [`NotElementary`](@ref RischIntegrate.NotElementary) instead.
-
-## RootSums
-
-When the residues of the logarithmic part are algebraic of degree greater than 2, the answer is
-an [`IntegralWithRootSums`](@ref RischIntegrate.IntegralWithRootSums): an elementary term plus sums over the roots of a polynomial.
-It can be evaluated numerically; the logarithms are continued along the real line, so
-`F(b) - F(a)` is a definite integral:
-
-```@example symengine
-F = integrate(1 / (x^5 + x + 1), x)
-```
-
-```@example symengine
-F(2.0) - F(1.0)
-```
-
-An answer with parameters is evaluated with values for them, as pairs after the variable's (real values):
-
-```@example symengine
-@vars a b
-G = integrate(1 / (x^4 + a * x + b), x)
-G(x => 2.0, a => 1.0, b => 3.0) - G(x => 1.0, a => 1.0, b => 3.0)
 ```
