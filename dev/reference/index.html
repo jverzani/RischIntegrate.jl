@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Reference — RischIntegrate.jl</title>
-  <link rel="stylesheet" href="../assets/materialdocs.css?v=52aaaee2">
+  <link rel="stylesheet" href="../assets/materialdocs.css?v=f3c37d0e">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <meta name="title" content="Reference — RischIntegrate.jl">
   <meta property="og:title" content="Reference — RischIntegrate.jl">
@@ -55,7 +55,7 @@
 <div class="md-docstring" id="RischIntegrate.integrate">
 <div class="md-docstring-header">
 <h4 class="md-docstring-binding"><code>RischIntegrate.integrate</code></h4>
-<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/1d293b9e9786703e990f65dbad9d0c2fb89cfaa4/src/RischIntegrate.jl#L116-L127" title="View source">source</a>
+<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/5dbf65f1dfc336461b09af4f3859c74730c49488/src/RischIntegrate.jl#L126-L137" title="View source">source</a>
 </div>
 <div class="md-docstring-content">
 <div class="md-code-block">
@@ -75,7 +75,7 @@ out, simplify(out)</code></pre>
 <div class="md-docstring" id="RischIntegrate.@integrate">
 <div class="md-docstring-header">
 <h4 class="md-docstring-binding"><code>RischIntegrate.@integrate</code></h4>
-<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/1d293b9e9786703e990f65dbad9d0c2fb89cfaa4/src/integrate_macro.jl#L7-L37" title="View source">source</a>
+<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/5dbf65f1dfc336461b09af4f3859c74730c49488/src/integrate_macro.jl#L7-L38" title="View source">source</a>
 </div>
 <div class="md-docstring-content">
 <div class="md-code-block">
@@ -87,13 +87,13 @@ out, simplify(out)</code></pre>
 </div>
 <p>The integral of the expression <code class="md-code-inline">f</code>, written without quoting: a convenience front end to <a href="../reference/#RischIntegrate.integrate"><code class="md-code-inline">integrate</code></a> for Julia <code class="md-code-inline">Expr</code>s, so no symbolic package is needed. <code class="md-code-inline">f</code> is taken as an <code class="md-code-inline">Expr</code> in the variables, which are names; other names in <code class="md-code-inline">f</code> are parameters. Use <code class="md-code-inline">$v</code> to put in the value of a variable <code class="md-code-inline">v</code>. The bounds <code class="md-code-inline">a</code>, <code class="md-code-inline">b</code> and the keyword values are evaluated as usual.</p>
 <ul class="md-list-tight">
-<li><p><code class="md-code-inline">x</code>: the indefinite integral, an <code class="md-code-inline">Expr</code> (or an <a href="../reference/#RischIntegrate.IntegralWithRootSums"><code class="md-code-inline">IntegralWithRootSums</code></a>);</p>
+<li><p><code class="md-code-inline">x</code>: the indefinite integral, an <code class="md-code-inline">Expr</code> (or an <a href="../reference/#RischIntegrate.IntegralWithRootSums"><code class="md-code-inline">IntegralWithRootSums</code></a>, or with <code class="md-code-inline">domain = :complex</code> a <a href="../reference/#RischIntegrate.ComplexIntegralWithRootSums"><code class="md-code-inline">RischIntegrate.ComplexIntegralWithRootSums</code></a>);</p>
 </li>
 <li><p><code class="md-code-inline">x, y, …</code>: iterated, ∫ … (∫ f dx) dy …;</p>
 </li>
 <li><p><code class="md-code-inline">(x, a, b)</code>: definite, F(b) - F(a): a number when it evaluates to one, else an <code class="md-code-inline">Expr</code> (with parameters, or symbolic bounds). The bounds are evaluated, so a bound in a variable of a later integral is quoted: <code class="md-code-inline">(x, 0, :y)</code>, <code class="md-code-inline">(y, :(x^2), :x)</code>;</p>
 </li>
-<li><p>the keywords are passed on: <code class="md-code-inline">build</code> (default <code class="md-code-inline">(op, args...) -&gt; Expr(:call, nameof(op), args...)</code>), <code class="md-code-inline">lift</code> (default <code class="md-code-inline">identity</code>), <code class="md-code-inline">verify</code>.</p>
+<li><p>the keywords are passed on: <code class="md-code-inline">build</code> (default <code class="md-code-inline">(op, args...) -&gt; Expr(:call, nameof(op), args...)</code>), <code class="md-code-inline">lift</code> (default <code class="md-code-inline">identity</code>), <code class="md-code-inline">verify</code>, <code class="md-code-inline">signs</code>, <code class="md-code-inline">sign</code>, and <code class="md-code-inline">domain</code>.</p>
 </li>
 </ul>
 <div class="md-code-block">
@@ -112,14 +112,15 @@ n = 3; @integrate(x^$n, x)         # 1//4 * x ^ 4
 <div class="md-docstring" id="RischIntegrate.risch_integrate">
 <div class="md-docstring-header">
 <h4 class="md-docstring-binding"><code>RischIntegrate.risch_integrate</code></h4>
-<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/1d293b9e9786703e990f65dbad9d0c2fb89cfaa4/src/risch_integrate.jl#L4-L36" title="View source">source</a>
+<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/5dbf65f1dfc336461b09af4f3859c74730c49488/src/risch_integrate.jl#L4-L44" title="View source">source</a>
 </div>
 <div class="md-docstring-content">
 <div class="md-code-block">
 <button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
-<pre><code class="language-julia">risch_integrate(f, x; build = nothing, lift = nothing, verify = true, signs = (), sign = nothing, timeout = Inf)</code></pre>
+<pre><code class="language-julia">risch_integrate(f, x; build = nothing, lift = nothing, verify = true, signs = (), sign = nothing, timeout = Inf, domain = :real)</code></pre>
 </div>
-<p>The antiderivative of the term <code class="md-code-inline">f</code> in the variable <code class="md-code-inline">x</code> (the function behind <a href="../reference/#RischIntegrate.integrate"><code class="md-code-inline">integrate</code></a>). <code class="md-code-inline">build</code> and <code class="md-code-inline">lift</code> control how the answer is built as a term; <code class="md-code-inline">verify = false</code> skips the final check of the answer by differentiation (every answer is checked by default). Returns a term, or an <a href="../reference/#RischIntegrate.IntegralWithRootSums"><code class="md-code-inline">IntegralWithRootSums</code></a>; throws <a href="../reference/#RischIntegrate.NotElementary"><code class="md-code-inline">NotElementary</code></a> or <a href="../reference/#RischIntegrate.RischNotImplemented"><code class="md-code-inline">RischNotImplemented</code></a>.</p>
+<p>The antiderivative of the term <code class="md-code-inline">f</code> in the variable <code class="md-code-inline">x</code> (the function behind <a href="../reference/#RischIntegrate.integrate"><code class="md-code-inline">integrate</code></a>). <code class="md-code-inline">build</code> and <code class="md-code-inline">lift</code> control how the answer is built as a term; <code class="md-code-inline">verify = false</code> skips the final check of the answer by differentiation (every answer is checked by default). Returns a term, or an <a href="../reference/#RischIntegrate.IntegralWithRootSums"><code class="md-code-inline">IntegralWithRootSums</code></a> (or, with <code class="md-code-inline">domain = :complex</code>, a <a href="../reference/#RischIntegrate.ComplexIntegralWithRootSums"><code class="md-code-inline">RischIntegrate.ComplexIntegralWithRootSums</code></a>); throws <a href="../reference/#RischIntegrate.NotElementary"><code class="md-code-inline">NotElementary</code></a> or <a href="../reference/#RischIntegrate.RischNotImplemented"><code class="md-code-inline">RischNotImplemented</code></a>.</p>
+<p><code class="md-code-inline">domain = :complex</code> (experimental) asks for a local antiderivative in a complex variable <code class="md-code-inline">x</code>, with generic real parameters; every answer is checked numerically as a holomorphic derivative. Rational functions, powers and radicals, exp/log towers, Gaussians and some special functions are supported; see &quot;A complex integration variable&quot; in the usage notes for the table and its limits. An answer that needs a residue sum or a special function without a complex Julia method is a <a href="../reference/#RischIntegrate.ComplexIntegralWithRootSums"><code class="md-code-inline">RischIntegrate.ComplexIntegralWithRootSums</code></a>.</p>
 <p><code class="md-code-inline">timeout</code> (seconds) limits the whole call, the answer&#39;s check and every retry and nested integral included; past it the call throws <a href="../reference/#RischIntegrate.TimedOut"><code class="md-code-inline">TimedOut</code></a>, which (like <code class="md-code-inline">RischNotImplemented</code>) means no answer and no decision, never <code class="md-code-inline">NotElementary</code>. The deadline is checked between steps and in the polynomial gcd and resultant loops, so a call can run past it by the length of one step that cannot be divided (rarely more than a few seconds over a field of several parameters). The time includes compilation: the first calls in a session, or the first on a new route, are slow.</p>
 <p>Some forms depend on the sign of an expression in the parameters (symbols other than <code class="md-code-inline">x</code>): <code class="md-code-inline">atan</code> or <code class="md-code-inline">log</code>, which square root. Signs can be given, as in GruntzLimit, by <code class="md-code-inline">signs</code>: pairs <code class="md-code-inline">c =&gt; s</code>, with <code class="md-code-inline">c</code> a parameter or an expression in the parameters written like <code class="md-code-inline">f</code>, and <code class="md-code-inline">s</code> one of <code class="md-code-inline">:positive</code>, <code class="md-code-inline">:negative</code> or <code class="md-code-inline">:nonzero</code>. GruntzLimit&#39;s <code class="md-code-inline">:zero</code>, <code class="md-code-inline">:nonnegative</code> and <code class="md-code-inline">:nonpositive</code> are an <code class="md-code-inline">ArgumentError</code>: a zero value is a special case of the parameters, which is not treated. The sign of an expression is then taken from a fact about a rational multiple of it, from the signs of its terms, or from a product of the facts&#39; expressions. More generally, <code class="md-code-inline">sign(p)</code> is called with the expression <code class="md-code-inline">p</code>, a term built like the answer, and returns <code class="md-code-inline">1</code>, <code class="md-code-inline">-1</code>, <code class="md-code-inline">0</code> or <code class="md-code-inline">nothing</code> (undecided); it is asked before <code class="md-code-inline">signs</code>. It is also asked about the argument <code class="md-code-inline">w</code> of each logarithm <code class="md-code-inline">c log(w)</code> in the answer (an expression in <code class="md-code-inline">x</code>, on the caller&#39;s domain): for <code class="md-code-inline">-1</code> the answer has <code class="md-code-inline">log(-w)</code>, real there. Otherwise <code class="md-code-inline">log(w)</code> stays, complex where <code class="md-code-inline">w &lt; 0</code> (it differs from a real antiderivative by a constant there, as in Mathematica&#39;s answers). Undecided signs are taken with the <code class="md-code-inline">k</code>-th parameter (alphabetically) set to <code class="md-code-inline">k</code>, or to <code class="md-code-inline">-k</code> when that parameter is known to be negative. A <code class="md-code-inline">0</code> for an expression that is not identically zero is a special case of the parameters, not treated (<code class="md-code-inline">RischNotImplemented</code>).</p>
 <div class="md-code-block">
@@ -131,7 +132,7 @@ n = 3; @integrate(x^$n, x)         # 1//4 * x ^ 4
 <div class="md-docstring" id="RischIntegrate.IntegralWithRootSums">
 <div class="md-docstring-header">
 <h4 class="md-docstring-binding"><code>RischIntegrate.IntegralWithRootSums</code></h4>
-<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/1d293b9e9786703e990f65dbad9d0c2fb89cfaa4/src/rootsum.jl#L33-L42" title="View source">source</a>
+<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/5dbf65f1dfc336461b09af4f3859c74730c49488/src/rootsum.jl#L33-L42" title="View source">source</a>
 </div>
 <div class="md-docstring-content">
 <div class="md-code-block">
@@ -141,10 +142,50 @@ n = 3; @integrate(x^$n, x)         # 1//4 * x ^ 4
 <p>An antiderivative <code class="md-code-inline">elementary + Σ rootsums</code> (a term of the user&#39;s package plus <code class="md-code-inline">RootSum</code>s, or <code class="md-code-inline">TermRootSum</code>s for RootSums found inside a tower of exp/log monomials). <code class="md-code-inline">F(a)</code> evaluates it numerically at a real <code class="md-code-inline">a</code> and returns the real part (the real part of an antiderivative of a real integrand is an antiderivative too). The logarithms of a RootSum are continued along the real line from a fixed reference point (not principal values), so <code class="md-code-inline">F</code> is continuous wherever the integrand is finite and <code class="md-code-inline">F(b) - F(a)</code> is a definite integral.</p>
 </div>
 </div>
+<div class="md-docstring" id="RischIntegrate.ComplexIntegralWithRootSums">
+<div class="md-docstring-header">
+<h4 class="md-docstring-binding"><code>RischIntegrate.ComplexIntegralWithRootSums</code></h4>
+<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/5dbf65f1dfc336461b09af4f3859c74730c49488/src/complex_wrapper.jl#L7-L27" title="View source">source</a>
+</div>
+<div class="md-docstring-content">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">ComplexIntegralWithRootSums</code></pre>
+</div>
+<p>A local complex antiderivative with implicit algebraic pole or tower residue sums, or with complex Gaussian, exponential-integral, sine-integral, cosine-integral, or dilogarithm terms. Call it as <code class="md-code-inline">F(z)</code> or <code class="md-code-inline">F(x =&gt; z, a =&gt; value, ...)</code>, where parameter values are real. Its logarithms use principal branches and may jump by constants across their cuts. It is not a symbolic frontend term.</p>
+<p>For a rational pole sum, <code class="md-code-inline">den</code> and <code class="md-code-inline">residue</code> are low-to-high polynomial coefficients for <code class="md-code-inline">D</code> and <code class="md-code-inline">S</code>, representing <code class="md-code-inline">sum(S(α) * log(x - α), D(α) = 0)</code>. A quadratic pole sum uses the same <code class="md-code-inline">D</code> and <code class="md-code-inline">S</code> with the branch-preserving primitive of <code class="md-code-inline">1 / ((x - α) * sqrt(q(x)))</code>. Parameter specializations that make poles coincide, or a pole coincide with a quadratic branch point, require reintegration. Tower residue sums have the form <code class="md-code-inline">sum(α * log(W(α, x)), m(α) = 0)</code>. Exponential-integral, cosine-integral, and dilogarithm terms are evaluated numerically on principal branches; sine-integral terms use their entire complex continuation. <code class="md-code-inline">F(x =&gt; z, a =&gt; v, ...)</code> evaluates the answer numerically (the parameters at real values). For expression input, <code class="md-code-inline">RischIntegrate.rename_parameters</code> and <code class="md-code-inline">RischIntegrate.specialize_parameters</code> rename parameters or specialize them to exact rational values. The original integrand is kept (<code class="md-code-inline">F.integrand</code>) for those checks; it is not a derivative of the answer, which is checked numerically when it is made.</p>
+</div>
+</div>
+<div class="md-docstring" id="RischIntegrate.rename_parameters">
+<div class="md-docstring-header">
+<h4 class="md-docstring-binding"><code>RischIntegrate.rename_parameters</code></h4>
+<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/5dbf65f1dfc336461b09af4f3859c74730c49488/src/complex_wrapper.jl#L133-L139" title="View source">source</a>
+</div>
+<div class="md-docstring-content">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">rename_parameters(F::ComplexIntegralWithRootSums, :a =&gt; :u, ...)</code></pre>
+</div>
+<p>Simultaneously rename parameters in an expression-based complex RootSum answer. Renames must be one-to-one and cannot merge an existing parameter or replace the integration variable. Expression answers only.</p>
+</div>
+</div>
+<div class="md-docstring" id="RischIntegrate.specialize_parameters">
+<div class="md-docstring-header">
+<h4 class="md-docstring-binding"><code>RischIntegrate.specialize_parameters</code></h4>
+<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/5dbf65f1dfc336461b09af4f3859c74730c49488/src/complex_wrapper.jl#L372-L377" title="View source">source</a>
+</div>
+<div class="md-docstring-content">
+<div class="md-code-block">
+<button class="md-copy-btn" title="Copy to clipboard" aria-label="Copy code"><span class="md-copy-icon">⧉</span><span class="md-copy-feedback">Copied!</span></button>
+<pre><code class="language-julia">specialize_parameters(F::ComplexIntegralWithRootSums, :a =&gt; 2, ...)</code></pre>
+</div>
+<p>Specialize expression-based complex RootSum parameters to exact rational values. Conditions that become identically singular are rejected; integrate the specialized input separately.</p>
+</div>
+</div>
 <div class="md-docstring" id="RischIntegrate.RootSum">
 <div class="md-docstring-header">
 <h4 class="md-docstring-binding"><code>RischIntegrate.RootSum</code></h4>
-<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/1d293b9e9786703e990f65dbad9d0c2fb89cfaa4/src/rootsum.jl#L15-L24" title="View source">source</a>
+<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/5dbf65f1dfc336461b09af4f3859c74730c49488/src/rootsum.jl#L15-L24" title="View source">source</a>
 </div>
 <div class="md-docstring-content">
 <div class="md-code-block">
@@ -157,7 +198,7 @@ n = 3; @integrate(x^$n, x)         # 1//4 * x ^ 4
 <div class="md-docstring" id="RischIntegrate.TermRootSum">
 <div class="md-docstring-header">
 <h4 class="md-docstring-binding"><code>RischIntegrate.TermRootSum</code></h4>
-<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/1d293b9e9786703e990f65dbad9d0c2fb89cfaa4/src/tower_rootsums.jl#L93-L99" title="View source">source</a>
+<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/5dbf65f1dfc336461b09af4f3859c74730c49488/src/tower_rootsums.jl#L93-L99" title="View source">source</a>
 </div>
 <div class="md-docstring-content">
 <div class="md-code-block">
@@ -170,7 +211,7 @@ n = 3; @integrate(x^$n, x)         # 1//4 * x ^ 4
 <div class="md-docstring" id="RischIntegrate.NotElementary">
 <div class="md-docstring-header">
 <h4 class="md-docstring-binding"><code>RischIntegrate.NotElementary</code></h4>
-<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/1d293b9e9786703e990f65dbad9d0c2fb89cfaa4/src/core.jl#L79-L84" title="View source">source</a>
+<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/5dbf65f1dfc336461b09af4f3859c74730c49488/src/core.jl#L79-L84" title="View source">source</a>
 </div>
 <div class="md-docstring-content">
 <div class="md-code-block">
@@ -183,7 +224,7 @@ n = 3; @integrate(x^$n, x)         # 1//4 * x ^ 4
 <div class="md-docstring" id="RischIntegrate.RischNotImplemented">
 <div class="md-docstring-header">
 <h4 class="md-docstring-binding"><code>RischIntegrate.RischNotImplemented</code></h4>
-<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/1d293b9e9786703e990f65dbad9d0c2fb89cfaa4/src/core.jl#L62-L68" title="View source">source</a>
+<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/5dbf65f1dfc336461b09af4f3859c74730c49488/src/core.jl#L62-L68" title="View source">source</a>
 </div>
 <div class="md-docstring-content">
 <div class="md-code-block">
@@ -196,7 +237,7 @@ n = 3; @integrate(x^$n, x)         # 1//4 * x ^ 4
 <div class="md-docstring" id="RischIntegrate.TimedOut">
 <div class="md-docstring-header">
 <h4 class="md-docstring-binding"><code>RischIntegrate.TimedOut</code></h4>
-<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/1d293b9e9786703e990f65dbad9d0c2fb89cfaa4/src/core.jl#L90-L96" title="View source">source</a>
+<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/5dbf65f1dfc336461b09af4f3859c74730c49488/src/core.jl#L90-L96" title="View source">source</a>
 </div>
 <div class="md-docstring-content">
 <div class="md-code-block">
@@ -209,7 +250,7 @@ n = 3; @integrate(x^$n, x)         # 1//4 * x ^ 4
 <div class="md-docstring" id="RischIntegrate.RischError">
 <div class="md-docstring-header">
 <h4 class="md-docstring-binding"><code>RischIntegrate.RischError</code></h4>
-<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/1d293b9e9786703e990f65dbad9d0c2fb89cfaa4/src/core.jl#L54-L58" title="View source">source</a>
+<a class="md-docstring-source" href="https://github.com/jverzani/RischIntegrate.jl/blob/5dbf65f1dfc336461b09af4f3859c74730c49488/src/core.jl#L54-L58" title="View source">source</a>
 </div>
 <div class="md-docstring-content">
 <div class="md-code-block">
@@ -236,6 +277,6 @@ n = 3; @integrate(x^$n, x)         # 1//4 * x ^ 4
   <script>hljs.highlightAll();</script>
   <script src="../siteinfo.js"></script>
   <script src="../../versions.js"></script>
-  <script src="../assets/materialdocs.js?v=52aaaee2"></script>
+  <script src="../assets/materialdocs.js?v=f3c37d0e"></script>
 </body>
 </html>
