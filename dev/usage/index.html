@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Usage — RischIntegrate.jl</title>
-  <link rel="stylesheet" href="../assets/materialdocs.css?v=c25e9bf0">
+  <link rel="stylesheet" href="../assets/materialdocs.css?v=a2dbe6d0">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <meta name="title" content="Usage — RischIntegrate.jl">
   <meta property="og:title" content="Usage — RischIntegrate.jl">
@@ -291,7 +291,7 @@ integrate(:(x * exp(x)), :x; build = build, lift = identity)</code></pre>
 </tbody>
 </table>
 </div>
-<p>The imaginary unit <code class="md-code-inline">im</code> may appear in the integrand: in rational functions throughout, and elsewhere where a route already takes it (<code class="md-code-inline">exp(im*a*x)</code>, <code class="md-code-inline">sqrt(x + im)</code>), not yet in square roots of quadratics or Gaussians. Parameters are still real values. Not supported: definite and contour integrals, complex parameter values, the <code class="md-code-inline">signs</code> and <code class="md-code-inline">sign</code> keywords, and further integration of a RootSum object. An unsupported input raises <code class="md-code-inline">RischNotImplemented</code>. Parameter values that make a denominator, a slope, a leading coefficient or a discriminant vanish, or make poles coincide, are exceptional: specialize the integrand and integrate again.</p>
+<p>The imaginary unit <code class="md-code-inline">im</code> may appear in the integrand: in rational functions, square roots of quadratics (<code class="md-code-inline">1/sqrt(x^2 + im)</code>), Gaussians (<code class="md-code-inline">exp(im*x^2)</code>) and exp/trig towers (<code class="md-code-inline">exp(im*a*x)</code>). Parameters are real values; a complex parameter is written with two real ones, <code class="md-code-inline">a + b*im</code>, as in <code class="md-code-inline">integrate(1/(x - (a + b*im)), x; domain = :complex)</code>, which gives <code class="md-code-inline">log(x - a - b*im)</code>. A future release might allow parameters to be taken as generic complex values instead. Not supported: definite and contour integrals, complex parameter values, the <code class="md-code-inline">signs</code> and <code class="md-code-inline">sign</code> keywords, and further integration of a RootSum object. An unsupported input raises <code class="md-code-inline">RischNotImplemented</code>. Parameter values that make a denominator, a slope, a leading coefficient or a discriminant vanish, or make poles coincide, are exceptional: specialize the integrand and integrate again.</p>
 <p><strong>Branches.</strong> Written powers and logarithms are kept as written (<code class="md-code-inline">log(exp(u))</code> keeps its locally constant correction <code class="md-code-inline">x (log(exp(u)) - u)</code>), and logarithms are identified only when their arguments are equal. Answers use principal branches and may jump by constants across their cuts.</p>
 <p><strong>The RootSum object.</strong> When an answer needs a sum over the roots of a polynomial, or an exponential, sine or cosine integral or a dilogarithm (Julia&#39;s <code class="md-code-inline">expinti</code>, <code class="md-code-inline">sinint</code>, <code class="md-code-inline">cosint</code> have no complex methods), the result is a <code class="md-code-inline">RischIntegrate.ComplexIntegralWithRootSums</code>. Evaluate it as <code class="md-code-inline">F(z)</code> or <code class="md-code-inline">F(:x =&gt; z, :a =&gt; 2)</code> (real parameter values). For expression input, <code class="md-code-inline">RischIntegrate.rename_parameters(F, :a =&gt; :u)</code> and <code class="md-code-inline">RischIntegrate.specialize_parameters(F, :a =&gt; 2)</code> rename parameters or set exact rational values, and reject values that are exceptional. The object is not a symbolic term: it cannot be differentiated or integrated further.</p>
 <h2 id="Non-elementary-integrals" class="md-heading">Non-elementary integrals<a href="#Non-elementary-integrals" class="md-heading-anchor" aria-label="Link to this section">#</a></h2>
@@ -433,6 +433,6 @@ document.querySelectorAll('.md-math').forEach(function (el) {
 });</script>
   <script src="../siteinfo.js"></script>
   <script src="../../versions.js"></script>
-  <script src="../assets/materialdocs.js?v=c25e9bf0"></script>
+  <script src="../assets/materialdocs.js?v=a2dbe6d0"></script>
 </body>
 </html>
