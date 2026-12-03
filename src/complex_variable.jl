@@ -31,7 +31,7 @@ function complex_tower_input(t, xk::String)
             u = ex === nothing ? args[1] : ex
             complex_rational_input(u) || return false
             T, _ = build_tower(u, xk)
-            return isempty(T.levels) && (ctype(T) === Q || real_param_field(ctype(T)))
+            return isempty(T.levels) && complex_param_field(ctype(T))
         elseif n === :^ && length(args) == 2
             p = leaf_rational(args[2])
             return p !== nothing && isinteger(p) && complex_tower_input(args[1], xk)
@@ -105,9 +105,8 @@ end
 function integrate_complex_variable(f, x; build = nothing, lift = nothing, verify::Bool = true)
     check_leaves(f, string(x))
     if !complex_rational_input(f)
-        F = integrate_complex_affine_power(f, x; build = build, lift = lift)
-        F === nothing && (F = integrate_complex_affine_polynomial(f, x; build = build, lift = lift))
-        F === nothing && (F = integrate_complex_quadratic_sqrt(f, x; build = build, lift = lift))
+        # (powers: P(x) (a + b x)^p, constant P included; √q^(±1) times rational functions, the bare √q included)
+        F = integrate_complex_affine_polynomial(f, x; build = build, lift = lift)
         F === nothing && (F = integrate_complex_quadratic_rational(f, x; build = build, lift = lift))
         F === nothing && (F = integrate_complex_quadratic_field(f, x; build = build, lift = lift))
         F === nothing && (F = integrate_complex_derivative_power(f, x; build = build, lift = lift))

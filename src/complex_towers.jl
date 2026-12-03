@@ -51,7 +51,7 @@ end
 function check_complex_dilog(T::Tower, q::DilogTerm)
     length(T.levels) == 1 && T.levels[1].kind === :log || return false
     C = ctype(T)
-    (C === Q || real_param_field(C)) || return false
+    complex_param_field(C) || return false
     v = frac(UPoly{C}(C[q.b, q.a]))
     v == T.levels[1].arg && !iszero(q.a * q.c + q.b) || return false
     pole = frac(UPoly{C}(C[-q.c, one(C)]))

@@ -181,9 +181,11 @@ the real axis, with the derivative taken in two directions, so that a point on a
 | `atan`, `asin`, `acos` of rational arguments (powers up to three), by parts | some | the inverse function kept |
 | Sums | term by term | every term must be supported |
 
-The imaginary unit `im` may appear in the integrand: in rational functions throughout, and elsewhere where a route
-already takes it (`exp(im*a*x)`, `sqrt(x + im)`), not yet in square roots of quadratics or Gaussians. Parameters are
-still real values. Not supported: definite and contour integrals, complex parameter values, the `signs` and `sign`
+The imaginary unit `im` may appear in the integrand: in rational functions, square roots of quadratics
+(`1/sqrt(x^2 + im)`), Gaussians (`exp(im*x^2)`) and exp/trig towers (`exp(im*a*x)`). Parameters are real values; a
+complex parameter is written with two real ones, `a + b*im`, as in `integrate(1/(x - (a + b*im)), x; domain =
+:complex)`, which gives `log(x - a - b*im)`. A future release might allow parameters to be taken as generic complex
+values instead. Not supported: definite and contour integrals, complex parameter values, the `signs` and `sign`
 keywords, and further integration of a RootSum object. An unsupported input raises `RischNotImplemented`. Parameter values that make a
 denominator, a slope, a leading coefficient or a discriminant vanish, or make poles coincide, are exceptional:
 specialize the integrand and integrate again.

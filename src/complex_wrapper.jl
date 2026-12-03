@@ -424,25 +424,41 @@ complex_rename_rootsum(rs::ComplexDilogTerm, rename) =
 complex_rename_rootsum(rs::ScaledComplexRootSum, rename) =
     ScaledComplexRootSum(rename(rs.factor), complex_rename_rootsum(rs.rootsum, rename), rs.var)
 
-function Base.show(io::IO, rs::QuadraticPoleRootSum)
-    print(io, "QuadraticPoleRootSum(den=", rs.den, ", residue=", rs.residue,
-          ", q=", rs.q, ", sqrt=", rs.radicand, ")")
+# RootSums printed as real mode prints its own: RootSum(α -> term(α), poly(α) = 0), polynomials from their low-to-high
+# coefficients (zero ones left out)
+function show_poly(cs, v::String)
+    ts = String[]
+    for (k, c) in enumerate(cs)
+        show_zero(c) && continue
+        cstr = string(c)
+        par = occursin(r"[+\-*/ ]", cstr) ? "(" * cstr * ")" : cstr
+        push!(ts, k == 1 ? par : (show_one(c) ? "" : par * "*") * (k == 2 ? v : v * "^" * string(k - 1)))
+    end
+    isempty(ts) ? "0" : join(reverse(ts), " + ")
 end
 
-function Base.show(io::IO, rs::ComplexRationalPoleRootSum)
-    print(io, "ComplexRationalPoleRootSum(den=", rs.den, ", residue=", rs.residue, ")")
-end
+Base.show(io::IO, rs::QuadraticPoleRootSum) =
+    print(io, "RootSum(α -> (", show_poly(rs.residue, "α"), ")*∫ dx/((", rs.var, " - α)*sqrt(", rs.radicand, ")), ",
+          show_poly(rs.den, "α"), " = 0)")
 
-function Base.show(io::IO, rs::ComplexTowerRootSum)
-    print(io, "ComplexTowerRootSum(poly=", rs.poly, ", coeffs=", rs.coeffs, ")")
-end
+Base.show(io::IO, rs::ComplexRationalPoleRootSum) =
+    print(io, "RootSum(α -> (", show_poly(rs.residue, "α"), ")*log(", rs.var, " - α), ", show_poly(rs.den, "α"), " = 0)")
+
+Base.show(io::IO, rs::ComplexTowerRootSum) =
+    print(io, "RootSum(α -> α*log(", show_poly(rs.coeffs, "α"), "), ", show_poly(rs.poly, "α"), " = 0)")
+
+# (printing: a coefficient 1 and a factor exp(0) left out)
+show_one(t) = t isa Number ? isone(t) : string(t) == "1"
+show_zero(t) = t isa Number ? iszero(t) : string(t) == "0"
+show_coeff(io::IO, c) = show_one(c) || print(io, "(", c, ")*")
+show_expfactor(io::IO, p) = show_zero(p) || print(io, "exp(", p, ")*")
 
 Base.show(io::IO, rs::ComplexEiTerm) =
-    print(io, "(", rs.c, ")*exp(", rs.p, ")*expinti(", rs.arg, ")")
+    (show_coeff(io, rs.c); show_expfactor(io, rs.p); print(io, "expinti(", rs.arg, ")"))
 
 Base.show(io::IO, rs::ComplexGaussianTerm) =
-    print(io, "(", rs.c, ")*exp(", rs.p, ")*sqrt(π)/(2*sqrt(", rs.A,
-          "))*erfi(sqrt(", rs.A, ")*(", rs.arg, "))")
+    (show_coeff(io, rs.c); show_expfactor(io, rs.p);
+     print(io, "sqrt(π)/(2*sqrt(", rs.A, "))*erfi(sqrt(", rs.A, ")*(", rs.arg, "))"))
 
 function Base.show(io::IO, rs::ComplexGaussianPair)
     show(io, rs.first)
@@ -450,15 +466,12 @@ function Base.show(io::IO, rs::ComplexGaussianPair)
     show(io, rs.second)
 end
 
-Base.show(io::IO, rs::ComplexSinintTerm) =
-    print(io, "(", rs.c, ")*sinint(", rs.arg, ")")
+Base.show(io::IO, rs::ComplexSinintTerm) = (show_coeff(io, rs.c); print(io, "sinint(", rs.arg, ")"))
 
-Base.show(io::IO, rs::ComplexCosintTerm) =
-    print(io, "(", rs.c, ")*cosint(", rs.arg, ")")
+Base.show(io::IO, rs::ComplexCosintTerm) = (show_coeff(io, rs.c); print(io, "cosint(", rs.arg, ")"))
 
 Base.show(io::IO, rs::ComplexDilogTerm) =
-    print(io, "(", rs.c, ")*(log(", rs.v, ")*log(1-(", rs.v, ")/(", rs.k,
-          "))+li2((", rs.v, ")/(", rs.k, ")))")
+    (show_coeff(io, rs.c); print(io, "(log(", rs.v, ")*log(1-(", rs.v, ")/(", rs.k, "))+li2((", rs.v, ")/(", rs.k, ")))"))
 
 function Base.show(io::IO, rs::ScaledComplexRootSum)
     print(io, "(", rs.factor, ") * ")
@@ -466,11 +479,14 @@ function Base.show(io::IO, rs::ScaledComplexRootSum)
 end
 
 function Base.show(io::IO, F::ComplexIntegralWithRootSums)
-    print(io, F.elementary)
+    first = show_zero(F.elementary)                     # (a zero elementary part left out)
+    first || print(io, F.elementary)
     for rs in F.rootsums
-        print(io, " + ")
+        first || print(io, " + ")
         show(io, rs)
+        first = false
     end
+    first && print(io, "0")
 end
 
 complex_root_coeffs(ts, var, z) = ComplexF64[term_value(t, var, z) for t in ts]

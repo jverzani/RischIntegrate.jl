@@ -1,12 +1,12 @@
 # ---------------------------------------------------------------------------
 # domain = :complex, powers and radicals, the written branch kept:
-#   integrate_complex_affine_power        (a + b x)^p, times rational factors free of x
-#   integrate_complex_affine_polynomial   P(x) (a + b x)^p
+#   integrate_complex_affine_polynomial   P(x) (a + b x)^p (P free of x included)
 #   integrate_complex_derivative_power    u′ uᵖ (derivative-divides, written power kept)
 #   integrate_complex_power_rde           a rational multiplier of a written power, by an exact RDE
 #   integrate_complex_nested_radical(_quotient)  radicals of radicals, by the chain rule
 #   integrate_complex_function_radicals   functions of principal roots of affine expressions, by substitution
-#   integrate_complex_quadratic_sqrt      √q, 1/√q and rational multiples, q quadratic
+#   integrate_complex_quadratic_sqrt      √q^(±1) times a constant, q quadratic: the primitive that
+#                                         integrate_complex_quadratic_rational (complex_rational.jl) builds on
 # ---------------------------------------------------------------------------
 # A single rational power, possibly multiplied or divided by x-independent rational factors.
 function complex_affine_power(t, xk::String)
@@ -32,23 +32,6 @@ function complex_affine_power(t, xk::String)
         end
     end
     nothing
-end
-
-function integrate_complex_affine_power(f, x; build = nothing, lift = nothing)
-    rp = complex_affine_power(f, string(x))
-    rp === nothing && return nothing
-    p, u = rp
-    T, el = build_tower(u, string(x))
-    (isempty(T.levels) && (ctype(T) === Q || real_param_field(ctype(T))) &&
-     isone(el.den) && degree(el.num) <= 1) || return nothing
-    bd = Builder(build === nothing ? auto_build(f, x) : build,
-                 lift === nothing ? auto_lift(f, x) : lift, x, T.consts)
-    degree(el.num) <= 0 && return mk(bd, :*, f, x)
-    slope = el.num.c[2]
-    denominator = slope * cfromQ(ctype(T), p + 1)
-    iszero(denominator) && return nothing
-    # Keep the original power: u * u^p = u^(p+1) without changing its principal branch.
-    mk(bd, :/, mk(bd, :*, f, u), cterm(bd, denominator))
 end
 
 # Extract a single written rational power and its rational multiplier.
@@ -91,9 +74,14 @@ function integrate_complex_affine_polynomial(f, x; build = nothing, lift = nothi
     isempty(T.levels) && (C === Q || real_param_field(C)) || return nothing
     factor = parse_tower(multiplier, T)
     radicand = parse_tower(u, T)
-    (degree(factor.den) == 0 && isone(radicand.den) && degree(radicand.num) == 1) || return nothing
+    (degree(factor.den) == 0 && isone(radicand.den) && degree(radicand.num) <= 1) || return nothing
     P = scale(inv(factor.den.c[1]), factor.num)
     U = radicand.num
+    # (a radicand free of x once parsed, √(a + x - x): the power is a constant, ∫ = power · ∫ P)
+    if degree(U) <= 0
+        bd = Builder(bd0.build, bd0.lift, x, T.consts)
+        return mk(bd, :*, power, poly_term(bd, integrate_poly(P)))
+    end
     slope = U.c[2]
     root = -U.c[1] / slope
     derivative = P
@@ -292,6 +280,22 @@ function integrate_complex_power_rde(f, x; build = nothing, lift = nothing)
     mk(out, :*, power, qt)
 end
 
+# the setup of the nested-radical routes: an Expr builder for the work, the caller's builder, and the rebuild of an
+# Expr answer in the caller's terms (the leaves of f mapped back)
+function complex_expr_rebuilder(f, x, xk::String, build, lift)
+    eb = Builder(expr_build, identity, Symbol(xk))
+    leaves = Dict{String,Any}()
+    collect_leaves!(leaves, f)
+    out = Builder(build === nothing ? (f isa Expr && x isa Symbol ? expr_build : auto_build(f, x)) : build,
+                  lift === nothing ? auto_lift(f, x) : lift, x)
+    function rebuild(t)
+        t isa Number && return out.lift(t)
+        t isa Symbol && return get(leaves, string(t), t)
+        isnode(t) ? term_rebuild(out, t, Any[rebuild(a) for a in arguments(t)]) : t
+    end
+    eb, out, rebuild
+end
+
 # Model each written square root by an indeterminate satisfying r^2 = u;
 # this identity does not choose a sign or split a principal branch.
 function integrate_complex_nested_radical(f, x; build = nothing, lift = nothing)
@@ -310,16 +314,7 @@ function integrate_complex_nested_radical(f, x; build = nothing, lift = nothing)
     end
     find_candidates(expr)
     isempty(candidates) && return nothing
-    eb = Builder(expr_build, identity, Symbol(xk))
-    leaves = Dict{String,Any}()
-    collect_leaves!(leaves, f)
-    out = Builder(build === nothing ? (f isa Expr && x isa Symbol ? expr_build : auto_build(f, x)) : build,
-                  lift === nothing ? auto_lift(f, x) : lift, x)
-    function rebuild(t)
-        t isa Number && return out.lift(t)
-        t isa Symbol && return haskey(leaves, string(t)) ? leaves[string(t)] : t
-        isnode(t) ? term_rebuild(out, t, Any[rebuild(a) for a in arguments(t)]) : t
-    end
+    eb, out, rebuild = complex_expr_rebuilder(f, x, xk, build, lift)
     for radical in unique(candidates), reciprocal in (false, true)
         p, radicand = radical_parts(radical)
         shift = Int(numerator(Q(1, 2) - p))
@@ -391,16 +386,7 @@ function integrate_complex_nested_radical_quotient(f, x; build = nothing, lift =
         foreach(find_outer, arguments(t))
     end
     find_outer(expr)
-    eb = Builder(expr_build, identity, Symbol(xk))
-    leaves = Dict{String,Any}()
-    collect_leaves!(leaves, f)
-    out = Builder(build === nothing ? (f isa Expr && x isa Symbol ? expr_build : auto_build(f, x)) : build,
-                  lift === nothing ? auto_lift(f, x) : lift, x)
-    function rebuild(t)
-        t isa Number && return out.lift(t)
-        t isa Symbol && return get(leaves, string(t), t)
-        isnode(t) ? term_rebuild(out, t, Any[rebuild(a) for a in arguments(t)]) : t
-    end
+    eb, out, rebuild = complex_expr_rebuilder(f, x, xk, build, lift)
     for w in unique(outer)
         inner = Any[]
         function find_inner(t)
@@ -611,7 +597,7 @@ function integrate_complex_quadratic_sqrt(f, x; build = nothing, lift = nothing)
     abs(p) == Q(1, 2) || return nothing
     T, el = build_tower(u, string(x))
     C = ctype(T)
-    ((C === Q || real_param_field(C)) && isempty(T.levels) &&
+    (complex_param_field(C) && isempty(T.levels) &&
      isone(el.den) && degree(el.num) == 2) || return nothing
     q = el.num
     a, b, c = q.c[3], q.c[2], q.c[1]
