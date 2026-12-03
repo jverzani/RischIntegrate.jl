@@ -9,9 +9,7 @@ integrate(ex, (x, a, b), …)      # definite: F(b) - F(a), possibly iterated
 The answer is a term of the same package as `ex` (without a constant of integration), or an
 [`IntegralWithRootSums`](@ref RischIntegrate.IntegralWithRootSums) when the logarithmic part of the Risch algorithm needs the roots of a polynomial of degree greater than 2.
 
-The time to compute the first integral in a session can take a while. The package precompiles common routes on Expr terms; most of that compiled code is shared by every term type, but code specific to another term type is compiled when first needed.
-
-
+Computing the first integral of a session can take a while. The package precompiles common routes on `Expr` terms; most of that compiled code is shared by every term type, but code specific to another term type is compiled when first needed.
 
 ```@setup latex
 # show the answers of the examples as typeset math
@@ -47,8 +45,6 @@ integrate(sqrt(x) / (x - 1), x)           # radicals by substitution
 integrate(x * y, x, y)                     # iterated
 ```
 
-
-
 ### SymbolicUtils.jl
 
 SymbolicUtils terms implement the TermInterface methods and are integrated directly. Constants
@@ -83,9 +79,9 @@ using RischIntegrate: integrate
 
 ### SymJ.jl
 
-Integration with [SymJ.jl](https://github.com/jverzani/SymJ.jl) is provided by SymJIntegrate which uses RischIntegrate and SymJOSR for performing integration. For SymJ usage, SymJIntegrate's
-`integrate` method adds piecewise functions (`abs`, `sign`, `heaviside`), assumptions on the
-parameters (`assume = …`), and definite integrals split at the integrand's singular points. It is suggested to use that interface, but not necessary:
+Integration with [SymJ.jl](https://github.com/jverzani/SymJ.jl) is provided by SymJIntegrate, which uses RischIntegrate and SymJOSR for performing integration. Its
+`integrate` method of SymJIntegrate adds piecewise functions (`abs`, `sign`, `heaviside`), assumptions on the
+parameters (`assume = …`), and definite integrals split at the integrand's singular points. That interface is recommended, but RischIntegrate's `integrate` also works on SymJ terms:
 
 ```@example symj
 using SymJ: @syms
@@ -103,7 +99,7 @@ integrate(1 / (x * sqrt(x^2 + 1)), x)
 integrate((5 - sin(x)) * sqrt(sin(x)^2 + cos(x)^2), (x, 0, π))   # mass of a half circle
 ```
 
-(The load order is important, SymJ should be loaded before RischIntegrate to avoid loss of precompiled code.)
+(The load order matters: load SymJ before RischIntegrate to avoid loss of precompiled code.)
 
 ### Giac.jl
 
@@ -157,8 +153,7 @@ The package works with an integration variable and possibly symbolic parameters.
 
 * the integration variable is assumed to be real *unless* the `domain` keyword argument is passed `:complex`---`:real` is the default.
 
-* the symbolic parameters are assumed to be real and *generic* valued (expressions involving them are non zero). A complex parameter is written with two real ones, e.g., `a + b*im`.
-
+* the symbolic parameters are assumed to be real and *generic* valued (expressions involving them are nonzero). A complex parameter is written with two real ones, e.g., `a + b*im`.
 
 * Parameters can have sign assumptions specified through the `signs` or `sign` argument of `integrate` when the integration variable is real.
 
@@ -202,7 +197,6 @@ G = integrate(1 / (x^4 + a * x + b), x)
 G(x => 2.0, a => 1.0, b => 3.0) - G(x => 1.0, a => 1.0, b => 3.0)
 ```
 
-
 ### Answers with special functions
 
 Integrals that can be written with the special functions of
@@ -222,7 +216,7 @@ integrate(sin(x) / x, x)
 integrate(log(x) / (1 + x), x)
 ```
 
-####  ₂F₁
+#### ₂F₁
 
 For a radical of a binomial `α + βxⁿ` (`α > 0`), the part of a non-elementary integral (in the Risch sense) that is left after
 the algebraic and logarithmic parts is written with Gauss's hypergeometric function
@@ -264,8 +258,6 @@ catch e
     sprint(showerror, e)
 end
 ```
-
-
 
 ## A complex integration variable (experimental)
 
