@@ -159,6 +159,46 @@ correct for ``a < 0`` too, where ``\sqrt a`` is imaginary.
   hold on the interval next to the zero of the logarithm's argument, and ``{}_2F_1`` answers hold where
   the hypergeometric argument is below 1.
 
+## A complex integration variable (experimental)
+
+`integrate(f, x; domain = :complex)` (also `risch_integrate`, `@integrate`) asks for a local antiderivative in a
+complex variable `x`: `F′ = f` holds as a holomorphic derivative wherever `F`, `f` and their branches are analytic.
+Other symbols are parameters with generic real values. The default remains `domain = :real`.
+
+Every answer is checked numerically before it is returned (with `verify = true`, the default): `F′ = f` at points off
+the real axis, with the derivative taken in two directions, so that a point on a branch cut of `F` is not used.
+
+| Integrand | Support | Answer |
+|---|---|---|
+| Rational functions, real parameters, with or without `im` (`1/(x - a*im)`) | yes | logarithms (and `atan` without `im`); a RootSum object for algebraic poles |
+| `(a + b x)^p` times a polynomial; `u′ uᵖ`, `u′ exp(u)` (`cos(x) sqrt(2 + sin(x))`) | yes | the written power kept |
+| `√q`, `1/√q` (`q` quadratic) times rational functions; rational functions of one `√q` | yes | logarithms, the written root kept |
+| Functions of a principal root of an affine expression (`sin(√(1+x))/√(1+x)`, `exp(√x)`) | some | substitution in the root |
+| Nested square roots matched by the chain rule | some | each written root kept |
+| `exp`, trigonometric and hyperbolic functions of rational arguments; logarithms; mixed towers (`exp(x) log(x)`) | some | the Risch algorithm in the tower |
+| Gaussians `exp(a x² + b x + c)`, `sin`, `cos` of quadratics | yes | `erf` with complex coefficients |
+| Exponential, sine, cosine integrals and dilogarithms (`exp(x)/x`, `sin(x)/x`, `1/log(x)`, `log(x)/(x + 1)`) | some | a RootSum object holding the term |
+| `atan`, `asin`, `acos` of rational arguments (powers up to three), by parts | some | the inverse function kept |
+| Sums | term by term | every term must be supported |
+
+The imaginary unit `im` may appear in the integrand: in rational functions throughout, and elsewhere where a route
+already takes it (`exp(im*a*x)`, `sqrt(x + im)`), not yet in square roots of quadratics or Gaussians. Parameters are
+still real values. Not supported: definite and contour integrals, complex parameter values, the `signs` and `sign`
+keywords, and further integration of a RootSum object. An unsupported input raises `RischNotImplemented`. Parameter values that make a
+denominator, a slope, a leading coefficient or a discriminant vanish, or make poles coincide, are exceptional:
+specialize the integrand and integrate again.
+
+**Branches.** Written powers and logarithms are kept as written (`log(exp(u))` keeps its locally constant correction
+`x (log(exp(u)) - u)`), and logarithms are identified only when their arguments are equal. Answers use principal
+branches and may jump by constants across their cuts.
+
+**The RootSum object.** When an answer needs a sum over the roots of a polynomial, or an exponential, sine or cosine
+integral or a dilogarithm (Julia's `expinti`, `sinint`, `cosint` have no complex methods), the result is a
+`RischIntegrate.ComplexIntegralWithRootSums`. Evaluate it as `F(z)` or `F(:x => z, :a => 2)` (real parameter values).
+For expression input, `RischIntegrate.rename_parameters(F, :a => :u)` and `RischIntegrate.specialize_parameters(F,
+:a => 2)` rename parameters or set exact rational values, and reject values that are exceptional. The object is not a
+symbolic term: it cannot be differentiated or integrated further.
+
 ## Non-elementary integrals
 
 Integrals that can be written with the special functions of

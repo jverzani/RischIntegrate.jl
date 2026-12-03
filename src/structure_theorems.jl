@@ -58,10 +58,15 @@ end
 # the largest numerator or denominator of a ratio of exponential arguments taken as one generator
 const MAX_EXP_RATIO = 1000
 
+# When parsing complex inputs, only identify logarithms with exactly equal arguments.
+const PRESERVE_INPUT_LOGS = Base.ScopedValues.ScopedValue(false)
+
 # the times make_log identified log(-w) with log(w), dropping the constant iπ (counted for the power parse)
 function make_log(T::Tower, u; term = nothing)
     c = dconst_value(T, u)
     if c !== nothing
+        PRESERVE_INPUT_LOGS[] && term !== nothing && iszero(c) &&
+            throw(RischNotImplemented("a complex logarithm has an identically zero argument"))
         isone(c) && return zero(T.Ts[1])
         return lconst(T, const_log(T, c), 0)
     end
@@ -78,6 +83,15 @@ function make_log(T::Tower, u; term = nothing)
     end
     r = solve_relation(T, w, basis)
     if r !== nothing
+        if PRESERVE_INPUT_LOGS[] && term !== nothing
+            for i in idx
+                lv = T.levels[i]
+                lv.kind === :log && u == liftto(T, lv.arg, top) &&
+                    return liftto(T, theta(T, i), top)
+            end
+            throw(RischNotImplemented(
+                "complex logarithms with dependent arguments need branch-dependent constants"))
+        end
         # u^q = c * prod(...)  with c a constant; log u = sum r_i * (log of generator i) + log c / q
         q = reduce(lcm, denominator.(r); init = big(1))
         R = u^Int(q)

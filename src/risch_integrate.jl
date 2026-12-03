@@ -2,12 +2,20 @@
 # Public API
 # ---------------------------------------------------------------------------
 """
-    risch_integrate(f, x; build = nothing, lift = nothing, verify = true, signs = (), sign = nothing, timeout = Inf)
+    risch_integrate(f, x; build = nothing, lift = nothing, verify = true, signs = (), sign = nothing, timeout = Inf, domain = :real)
 
 The antiderivative of the term `f` in the variable `x` (the function behind [`integrate`](@ref)).
 `build` and `lift` control how the answer is built as a term; `verify = false` skips the final
 check of the answer by differentiation (every answer is checked by default). Returns a term, or an
-[`IntegralWithRootSums`](@ref); throws [`NotElementary`](@ref) or [`RischNotImplemented`](@ref).
+[`IntegralWithRootSums`](@ref) (or, with `domain = :complex`, a
+[`RischIntegrate.ComplexIntegralWithRootSums`](@ref));
+throws [`NotElementary`](@ref) or [`RischNotImplemented`](@ref).
+
+`domain = :complex` (experimental) asks for a local antiderivative in a complex variable `x`, with generic real
+parameters; every answer is checked numerically as a holomorphic derivative. Rational functions, powers and
+radicals, exp/log towers, Gaussians and some special functions are supported; see "A complex integration variable"
+in the usage notes for the table and its limits. An answer that needs a residue sum or a special function without a
+complex Julia method is a [`RischIntegrate.ComplexIntegralWithRootSums`](@ref).
 
 `timeout` (seconds) limits the whole call, the answer's check and every retry and nested integral included; past
 it the call throws [`TimedOut`](@ref), which (like `RischNotImplemented`) means no answer and no decision, never
@@ -35,7 +43,17 @@ risch_integrate(:(1/(x^2 + a)), :x; signs = Dict(:a => :negative))
 ```
 """
 Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize(x); build = nothing, lift = nothing,
-                                                  verify::Bool = true, signs = (), sign = nothing, timeout::Real = Inf)
+                                                  verify::Bool = true, signs = (), sign = nothing, timeout::Real = Inf,
+                                                  domain = something(CALL_DOMAIN[], :real))
+    (domain === :real || domain === :complex) ||
+        throw(ArgumentError("domain must be :real or :complex, got $domain"))
+    domain = integration_domain(domain)
+    if CALL_DOMAIN[] === nothing
+        return Base.ScopedValues.with(CALL_DOMAIN => domain) do
+            risch_integrate(f, x; build = build, lift = lift, verify = verify, signs = signs, sign = sign,
+                            timeout = timeout, domain = domain)
+        end
+    end
     # the outermost call: a state of its own (concurrent calls, SymPy #10450), with the deadline of `timeout`
     # (a nested call's `timeout` is ignored: it runs in the time that remains)
     # (and its answer's radicals of u² - 1 for acosh(u) written as √(u - 1) √(u + 1), step AB)
@@ -47,11 +65,32 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
             s.limit = Float64(timeout)
             # (in ns from now, on the monotonic clock; a limit beyond ~570 years is none)
             s.deadline = (isfinite(timeout) && timeout < 1.8e10) ? time_ns() + round(UInt64, 1e9 * Float64(timeout)) : typemax(UInt64)
+            domain === :complex && return risch_integrate(f, x; build = build, lift = lift, verify = verify,
+                                                           signs = signs, sign = sign, domain = domain)
             acosh_branch_radicals(f, risch_integrate(f, x; build = build, lift = lift, verify = verify, signs = signs,
                                                      sign = sign), x, build, lift)
         end
+
     end
     check_deadline()
+    if domain === :complex
+        (isempty(signs) && sign === nothing) || throw(ArgumentError(
+            "signs and sign are not yet supported with domain = :complex"))
+        # (real mode first where no branch is at stake, then the complex routes; Expr answers tidied, complex_output.jl)
+        F = complex_real_first(f, x; build = build, lift = lift, verify = verify)
+        # (complex constants, i, written as they are: COMPLEX_OUT lifts real mode's guard on the real-form output)
+        F === nothing && (F = Base.ScopedValues.with(COMPLEX_OUT => true) do
+            integrate_complex_variable(f, x; build = build, lift = lift, verify = verify)
+        end)
+        F isa ComplexIntegralWithRootSums ? (F = ComplexIntegralWithRootSums(tidy_complex_answer(F.elementary), F.rootsums,
+                                                                            F.var, F.integrand)) :
+                                            (F = tidy_complex_answer(F))
+        # (every complex answer checked numerically as a holomorphic derivative, see complex_check.jl)
+        (verify && !complex_answer_ok(f, F, string(x))) &&
+            throw(RischNotImplemented("the complex-variable answer failed its numerical check"))
+        return F isa ComplexIntegralWithRootSums ?
+            ComplexIntegralWithRootSums(F.elementary, F.rootsums, F.var, f isa Expr ? deepcopy(f) : f) : F
+    end
     if !isempty(signs)                                                 # step SO
         F = SignFacts(signs)
         g = sign === nothing ? (p -> facts_sign(F, p)) : (p -> (s = sign(p); s === nothing ? facts_sign(F, p) : s))
@@ -1086,8 +1125,17 @@ function integrate_real_over_q(T::Tower, kinds, w, bd::Builder, verify::Bool, po
 end
 
 # integrate an element of a built tower and return the term (base variable printed as bd.x)
-function integrate_built(T::Tower, el, bd::Builder, verify::Bool; pos = nothing)
+function integrate_built(T::Tower, el, bd::Builder, verify::Bool; pos = nothing, complex_tower::Bool = false)
     L = length(T.levels)
+    if integration_domain(nothing) === :complex
+        complex_tower && return integrate_complex_tower_built(T, el, bd)
+        if L > 0
+            throw(RischNotImplemented("complex-variable tower integration is not yet implemented for this route"))
+        end
+        complex_param_field(ctype(T)) || throw(RischNotImplemented(
+            "complex-variable integration requires a rational function over a real parameter field"))
+        return integrate_rational_built(T, el, bd, verify; pos = pos)
+    end
     if is_complex_field(ctype(T))      # Step 7: integrate over ℚ(i), then take the real part
         F = integrate_complex_parts(T, el, bd, verify, pos)
         F === nothing || return F
@@ -1123,7 +1171,13 @@ function integrate_built(T::Tower, el, bd::Builder, verify::Bool; pos = nothing)
         el_part = ElemIntegral(res.v, res.logs, res.atans, Any[q for q in res.quads if !isrs(q)])
         return with_rootsums(bd, to_term(bd, T, el_part), rss)
     end
-    F = el                              # an element of K_0 = C(x)
+    integrate_rational_built(T, el, bd, verify; pos = pos)
+end
+
+function integrate_rational_built(T::Tower, F, bd::Builder, verify::Bool; pos = nothing)
+    if integration_domain(nothing) === :complex
+        return integrate_complex_rational_built(T, F, bd)
+    end
     res = integrate_rational(F)
     if !isempty(res.unresolved)
         C = ctype(T)
@@ -1352,7 +1406,12 @@ depends_on(rs::TermRootSum, yk::String) =
                         rs.coeffs) || (rs.pterms !== nothing && any(t -> has_leaf(t, yk), rs.pterms))
 depends_on(s::ScaledRootSum, yk::String) = has_leaf(s.factor, yk) || depends_on(s.rs, yk)
 
-function risch_integrate(F::IntegralWithRootSums, y; build = nothing, lift = nothing, verify::Bool = true)
+function risch_integrate(F::IntegralWithRootSums, y; build = nothing, lift = nothing, verify::Bool = true,
+                         domain = something(CALL_DOMAIN[], :real))
+    (domain === :real || domain === :complex) ||
+        throw(ArgumentError("domain must be :real or :complex, got $domain"))
+    integration_domain(domain) === :complex && throw(RischNotImplemented(
+        "integrating a real-variable RootSum with a complex integration variable is not implemented"))
     yk = string(y)
     scaled = Any[]
     for rs in F.rootsums

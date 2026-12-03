@@ -11,6 +11,37 @@
 
 const INV_FNS = (:atan, :acot, :asin, :acos, :asec, :acsc, :asinh, :acosh, :atanh, :acoth, :acsch, :asech)
 
+# Only explicit sums are shared: the real-mode distribution rules below remain separate.
+function explicit_additive_operands(t; unary::Bool = false)
+    safe_iscall(t) || return nothing
+    n, args = opname(operation(t)), arguments(t)
+    n === :+ && !isempty(args) && return Tuple{Any,Int}[(a, 1) for a in args]
+    n === :- && length(args) == 2 && return Tuple{Any,Int}[(args[1], 1), (args[2], -1)]
+    n === :- && unary && length(args) == 1 && return Tuple{Any,Int}[(args[1], -1)]
+    nothing
+end
+
+function explicit_additive_terms!(terms, t, sign::Int)
+    parts = explicit_additive_operands(t; unary = true)
+    if parts === nothing
+        push!(terms, (t, sign))
+    else
+        for (part, s) in parts
+            explicit_additive_terms!(terms, part, sign * s)
+        end
+    end
+    terms
+end
+
+answer_parts(F) = (F, Any[])
+answer_parts(F::IntegralWithRootSums) = (F.elementary, F.rootsums)
+answer_parts(F::ComplexIntegralWithRootSums) = (F.elementary, F.rootsums)
+
+function integrate_additive_terms(terms, x; build, lift, verify::Bool)
+    Tuple{Any,Int}[(risch_integrate(t, x; build = build, lift = lift, verify = verify), sign)
+                   for (t, sign) in terms]
+end
+
 function additive_terms(bd::Builder, f)
     safe_iscall(f) || return Any[]
     n, args = opname(operation(f)), arguments(f)
@@ -18,8 +49,8 @@ function additive_terms(bd::Builder, f)
     neg(t) = mk(bd, :*, bd.lift(-1), t)
     parts(t) = (safe_iscall(t) && (opname(operation(t)) === :+ || (opname(operation(t)) === :- && length(arguments(t)) == 2))) ?
                additive_terms(bd, t) : Any[t]
-    n === :+ && return Any[p for a in args for p in parts(a)]
-    n === :- && length(args) == 2 && return Any[parts(args[1])..., (neg(p) for p in parts(args[2]))...]
+    operands = explicit_additive_operands(f)
+    operands === nothing || return Any[s == 1 ? p : neg(p) for (a, s) in operands for p in parts(a)]
     if n === :/ && length(args) == 2
         ts = additive_terms(bd, args[1])
         return Any[mk(bd, :/, t, args[2]) for t in ts]
@@ -66,7 +97,8 @@ function try_sum_split(f, x; build = nothing, lift = nothing, verify::Bool = tru
     end
     SUM_SPLIT[] += 1
     Fs = try
-        Any[risch_integrate(t, x; build = build, lift = lift, verify = verify) for t in ts]
+        Any[F for (F, _) in integrate_additive_terms(((t, 1) for t in ts), x;
+                                                     build = build, lift = lift, verify = verify)]
     catch e
         (e isa RischNotImplemented || e isa NotElementary) || rethrow()
         nothing
@@ -74,10 +106,10 @@ function try_sum_split(f, x; build = nothing, lift = nothing, verify::Bool = tru
         SUM_SPLIT[] -= 1
     end
     Fs === nothing && return nothing
-    els = Any[F isa IntegralWithRootSums ? F.elementary : F for F in Fs]
+    els = Any[answer_parts(F)[1] for F in Fs]
     E = length(els) == 1 ? els[1] : mk(bd, :+, els...)
     any(F -> F isa IntegralWithRootSums, Fs) || return E
-    IntegralWithRootSums(E, Any[rs for F in Fs if F isa IntegralWithRootSums for rs in F.rootsums], xk)
+    IntegralWithRootSums(E, Any[rs for F in Fs for rs in answer_parts(F)[2]], xk)
 end
 
 # f with (bʷ)^r written b^(w r) (see the header), or nothing if there is none
