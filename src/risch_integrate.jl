@@ -67,8 +67,10 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
             s.deadline = (isfinite(timeout) && timeout < 1.8e10) ? time_ns() + round(UInt64, 1e9 * Float64(timeout)) : typemax(UInt64)
             domain === :complex && return risch_integrate(f, x; build = build, lift = lift, verify = verify,
                                                            signs = signs, sign = sign, domain = domain)
-            acosh_branch_radicals(f, risch_integrate(f, x; build = build, lift = lift, verify = verify, signs = signs,
-                                                     sign = sign), x, build, lift)
+            F = acosh_branch_radicals(f, risch_integrate(f, x; build = build, lift = lift, verify = verify,
+                                                         signs = signs, sign = sign), x, build, lift)
+            # (an Expr answer of the default build tidied once, at the outermost call: expr_tidy.jl)
+            (build === nothing || build === expr_build) ? tidy_expr_answer(F) : F
         end
 
     end

@@ -30,7 +30,7 @@ Since `Expr` objects support `TermInterface.jl`, the package can be used without
 
 ```{julia}
 @integrate(x * exp(x), x)         # :((-1 + x) * exp(x))
-@integrate(log(a + x)/x, x)       # :(1//2 * log(a) * log(x ^ 2) + -1 * li2((-1 / a) * x))
+@integrate(log(a + x)/x, x)       # :(log(a + x) * log(1 - (a + x) / a) + li2((a + x) / a))
 @integrate(sin(x), (x, 0, pi))    # 2.0
 ```
 
