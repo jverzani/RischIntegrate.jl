@@ -294,7 +294,9 @@ function try_trig_symbolic(f, x; build = nothing, lift = nothing, verify::Bool =
     @nospecialize f x
     r = try_sincos_symbolic(f, x; build = build, lift = lift, verify = verify)
     r === nothing || return r
-    try_trig_monomials(f, x; build = build, lift = lift, verify = verify)
+    r = try_trig_monomials(f, x; build = build, lift = lift, verify = verify)
+    r === nothing || return r
+    try_trig_lin_symbolic(f, x; build = build, lift = lift, verify = verify)
 end
 function try_sincos_symbolic(f, x; build = nothing, lift = nothing, verify::Bool = true)
     @nospecialize f x
@@ -382,6 +384,39 @@ function two_linear_answer(bd::Builder, f, cs, m::SymExp, bases, xk::String)
     end
     length(linfs) == 2 || return nothing
     any(l -> symbolic(l[4]), linfs) || return nothing
+    two_linear_core(bd, f, cs, linfs, polys)
+end
+# the integer value of an exponent whose symbolic terms cancel (m + (-1 m) - 3), else nothing: evaluated at two
+# independent sets of parameter values
+function exp_sum_integer(e::SymExp)
+    symbolic(e) || return isinteger(e.r) ? Int(e.r) : nothing
+    vs = Float64[]
+    for seed in (0.371, 0.613)
+        d = Dict{String,Float64}()
+        v = try
+            float(e.r) + sum(t -> real(exp_eval(t, d, seed)), e.ts)
+        catch
+            return nothing
+        end
+        isapprox(v, round(v); atol = 1e-9) || return nothing
+        push!(vs, round(v))
+    end
+    vs[1] == vs[2] ? Int(vs[1]) : nothing
+end
+function exp_eval(t, d::Dict{String,Float64}, seed::Float64)
+    if safe_iscall(t) && !isempty(arguments(t))
+        return op_function(t)((exp_eval(a, d, seed) for a in arguments(t))...)
+    end
+    r = leaf_rational(t)
+    r === nothing || return float(r)
+    s = string(t)
+    get!(d, s) do
+        0.5 + mod(seed * (length(d) + 1) * 7.919, 2.3)
+    end
+end
+# the answer of two_linear_answer from its parsed factors: linfs = [(A, a, b, p), (C, c, d, q)], A = a + b u, C = c + d u
+# (u = bd.x, the variable or a term such as sin w), polys = [(Dict(power => coefficient), k)] the factors of P
+function two_linear_core(bd::Builder, f, cs, linfs, polys)
     z0 = bd.lift(0)
     addterm!(P, k, t) = (P[k] = haskey(P, k) ? mk(bd, :+, P[k], t) : t)
     function pmul(P1, P2)
@@ -415,11 +450,21 @@ function two_linear_answer(bd::Builder, f, cs, m::SymExp, bases, xk::String)
     mq = exp_term(bd, SymExp(-q.r, Any[mk(bd, :*, bd.lift(-1), t) for t in q.ts]))
     ratio = mk(bd, :/, mk(bd, :^, C, qt), mk(bd, :^, mk(bd, :/, mk(bd, :*, b, C), Δ), qt))
     zarg = mk(bd, :/, mk(bd, :*, bd.lift(-1), d, A), Δ)
+    # p + q an integer N: by Euler's transformation, ₂F₁(-q, p+k+1; p+k+2; z) = (1 - z)^(q+1) ₂F₁(N+k+2, 1; p+k+2; z),
+    # 1 - z = b C/Δ: a terminating or nondegenerate ₂F₁ (the first has parameters N + k + 2 apart, where
+    # HypergeometricFunctions throws near z = 1; (a + a sin)^m (c - c sin)^(-2-m) P(sin), sample part4 376)
+    N = exp_sum_integer(SymExp(p.r + q.r, Any[p.ts..., q.ts...]))
     terms = Any[]
     for k in sort(collect(keys(πs)))
         e1 = exp_term(bd, SymExp(p.r + k + 1, p.ts))
         e2 = exp_term(bd, SymExp(p.r + k + 2, p.ts))
-        F21 = hyp2f1_term(bd, f, mq, e1, e2, zarg)
+        F21 = if N === nothing
+            hyp2f1_term(bd, f, mq, e1, e2, zarg)
+        else
+            q1 = exp_term(bd, SymExp(q.r + 1, q.ts))
+            mk(bd, :*, mk(bd, :^, mk(bd, :/, mk(bd, :*, b, C), Δ), q1),
+               hyp2f1_term(bd, f, bd.lift(N + k + 2), bd.lift(1), e2, zarg))
+        end
         push!(terms, mk(bd, :*, πs[k], mk(bd, :/, mk(bd, :^, A, e1), mk(bd, :*, b, e1)), F21))
     end
     S = length(terms) == 1 ? terms[1] : mk(bd, :+, terms...)
@@ -618,4 +663,174 @@ function try_trig_monomials(f, x; build = nothing, lift = nothing, verify::Bool 
     end
     G = length(Gs) == 1 ? Gs[1] : mk(bd, :+, Gs...)
     isempty(ratios) ? G : mk(bd, :*, ratios..., G)
+end
+
+# step HS, powers of 1 ± sin w (or 1 ± cos w) beside sin, cos of one argument w = k x + d (Rubi 4.1 with symbolic
+# exponents: (a + a sin w)^m (A + C sin² w), sin³ w (a + a sin w)^n, (a + a sin w)^m (c - c sin w)^(-2-m) P(sin w),
+# sec w (a + a sin w)^m (A + B sin w)). With s = sin w (ds = k cos w dx), the integrand is
+#   g(s) cosʳ w = c P(s) (1 + s)^A (1 - s)^B cosʳ w,
+# a base α(1 ± s) to a non-integer power as (1 ± s) to it, times the ratio of the factor to that power (constant on
+# each interval, as (c x)^m above); then
+#   ∫ g(s) cosʳ w dx = (1/k) ∫ P(s) (1 + s)^(A+h) (1 - s)^(B+h) ds · cos^(r-1) w / ((1 + s)(1 - s))^h,  h = (r - 1)/2,
+# the last factor locally constant (and dropped when r - 1 is even), and the s-integral is two_linear_core's. Bases
+# α + β s with β ≠ ±α (three linear factors in s: AppellF1) are left; so are negative powers of s. The mirror
+# s = cos w (ds = -k sin w dx) for 1 ± cos w.
+function try_trig_lin_symbolic(f, x; build = nothing, lift = nothing, verify::Bool = true)
+    @nospecialize f x
+    xk = string(x)
+    bd = Builder(build === nothing ? auto_build(f, x) : build, lift === nothing ? auto_lift(f, x) : lift, x)
+    w = nothing
+    trigw(t) = safe_iscall(t) && opname(operation(t)) in keys(TM_INC) && length(arguments(t)) == 1 &&
+               depends_on(arguments(t)[1], xk) && (w === nothing ? (w = arguments(t)[1]; true) : string(arguments(t)[1]) == string(w))
+    # (one argument w for every trigonometric function; any other x-dependence: nothing)
+    function scan(t)
+        trigw(t) && return true
+        safe_iscall(t) && !isempty(arguments(t)) && return all(scan, arguments(t))
+        !(string(t) == xk)
+    end
+    scan(f) || return nothing
+    w === nothing && return nothing
+    pw = poly_parts(bd, w, xk)
+    (pw !== nothing && maximum(keys(pw)) == 1 && haskey(pw, 1)) || return nothing
+    kt = pw[1]
+    for (fs, fc, sg) in ((:sin, :cos, 1), (:cos, :sin, -1))
+        F = trig_lin_answer(bd, f, xk, w, kt, fs, fc, sg)
+        F === nothing || return F
+    end
+    nothing
+end
+
+function trig_lin_answer(bd::Builder, f, xk::String, w, kt, fs::Symbol, fc::Symbol, sg::Int)
+    st, ct = mk(bd, fs, w), mk(bd, fc, w)
+    one_ = bd.lift(1)
+    addterm!(P, k, t) = (P[k] = haskey(P, k) ? mk(bd, :+, P[k], t) : t)
+    function pmul(P1, P2)
+        R = Dict{Int,Any}()
+        for (i, c1) in P1, (j, c2) in P2
+            addterm!(R, i + j, mk(bd, :*, c1, c2))
+        end
+        R
+    end
+    ppow(P1, k::Int) = (R = Dict{Int,Any}(0 => one_); for _ in 1:k; R = pmul(R, P1); end; R)
+    isw(t) = string(t) == string(w)
+    # t as a polynomial in s = fs(w) (fc(w)² = 1 - s²), Dict(power => coefficient), else nothing
+    function spoly(t)
+        depends_on(t, xk) || return Dict{Int,Any}(0 => t)
+        safe_iscall(t) || return nothing
+        n, as = opname(operation(t)), arguments(t)
+        if n === fs && length(as) == 1 && isw(as[1])
+            return Dict{Int,Any}(1 => one_)
+        elseif n === :+
+            R = Dict{Int,Any}()
+            for a in as
+                Pa = spoly(a)
+                Pa === nothing && return nothing
+                for (k, c) in Pa
+                    addterm!(R, k, c)
+                end
+            end
+            return R
+        elseif n === :- && length(as) in (1, 2)
+            # (u - v, -u: as u + (-1) v)
+            Pv = spoly(as[end])
+            Pv === nothing && return nothing
+            R = Dict{Int,Any}(k => mk(bd, :*, bd.lift(-1), c) for (k, c) in Pv)
+            if length(as) == 2
+                Pu = spoly(as[1])
+                Pu === nothing && return nothing
+                for (k, c) in Pu
+                    addterm!(R, k, c)
+                end
+            end
+            return R
+        elseif n === :*
+            R = Dict{Int,Any}(0 => one_)
+            for a in as
+                Pa = spoly(a)
+                Pa === nothing && return nothing
+                R = pmul(R, Pa)
+            end
+            return R
+        elseif n === :^ && length(as) == 2
+            e = leaf_rational(as[2])
+            (e !== nothing && isinteger(e) && e >= 0) || return nothing
+            b = as[1]
+            if safe_iscall(b) && opname(operation(b)) === fc && length(arguments(b)) == 1 && isw(arguments(b)[1]) && iseven(Int(e))
+                return ppow(Dict{Int,Any}(0 => one_, 2 => bd.lift(-1)), Int(e) ÷ 2)
+            end
+            Pb = spoly(b)
+            return Pb === nothing ? nothing : ppow(Pb, Int(e))
+        end
+        nothing
+    end
+    ev = numeric_evaluator(xk, f)
+    val(t) = try ev(t, 0.5) catch; NaN end
+    near(u, v) = isfinite(u) && isfinite(v) && isapprox(u, v; rtol = 1e-10, atol = 1e-12)
+    A, B, rc = SymExp(Q(0), Any[]), SymExp(Q(0), Any[]), SymExp(Q(0), Any[])
+    P = Dict{Int,Any}(0 => one_)
+    cs = Any[]
+    nonint(q::SymExp) = symbolic(q) || !isinteger(q.r)
+    addq!(a::SymExp, b::SymExp) = (a.r += b.r; append!(a.ts, b.ts); a)
+    ps, pc = fs === :sin ? (1, 2) : (2, 1)              # (TM_INC's (sin, cos) increments in the order (fs, fc))
+    for (t, e) in product_factors!(Any[], f, 1)
+        if !depends_on(t, xk)
+            push!(cs, e == 1 ? t : mk(bd, :^, t, bd.lift(e)))
+            continue
+        end
+        base, E = t, nothing
+        if safe_iscall(t) && opname(operation(t)) === :^ && length(arguments(t)) == 2 && !depends_on(arguments(t)[2], xk)
+            base, E = arguments(t)
+        end
+        q = SymExp(Q(0), Any[])
+        E === nothing ? (q.r += e) : add_exp!(bd, q, E, e)
+        if safe_iscall(base) && opname(operation(base)) in keys(TM_INC) && length(arguments(base)) == 1 && isw(arguments(base)[1])
+            inc = TM_INC[opname(operation(base))]
+            ks, kc = inc[ps], inc[pc]
+            # (the cosine part of any power: into rc; the sine part: a nonnegative integer power of s)
+            if kc != 0
+                addq!(rc, kc == 1 ? SymExp(q.r, copy(q.ts)) : SymExp(kc * q.r, Any[mk(bd, :*, bd.lift(kc), u) for u in q.ts]))
+            end
+            if ks != 0
+                (!symbolic(q) && isinteger(q.r) && ks * q.r >= 0) || return nothing
+                P = pmul(P, ppow(Dict{Int,Any}(1 => one_), Int(ks * q.r)))
+            end
+            continue
+        end
+        Pb = spoly(base)
+        Pb === nothing && return nothing
+        if !nonint(q) && q.r >= 0
+            P = pmul(P, ppow(Pb, Int(q.r)))
+            continue
+        end
+        # α + β s to a non-integer or negative power: β = ±α
+        (sort(collect(keys(Pb))) == [0, 1]) || return nothing
+        α, β = Pb[0], Pb[1]
+        va, vb = val(α), val(β)
+        sgn = near(va, vb) ? 1 : near(va, -vb) ? -1 : 0
+        sgn == 0 && return nothing
+        L = sgn == 1 ? mk(bd, :+, one_, st) : mk(bd, :+, one_, mk(bd, :*, bd.lift(-1), st))
+        addq!(sgn == 1 ? A : B, q)
+        qt = exp_term(bd, q)
+        push!(cs, nonint(q) ? mk(bd, :/, mk(bd, :^, base, qt), mk(bd, :^, L, qt)) : mk(bd, :^, α, qt))
+    end
+    # dx = ds/(sg k cos w): cos^(r-1) w, h = (r - 1)/2 on each of 1 ± s
+    h = SymExp((rc.r - 1) / 2, Any[mk(bd, :*, bd.lift(1 // 2), u) for u in rc.ts])
+    if !nonint(h) && h.r >= 0
+        P = pmul(P, ppow(Dict{Int,Any}(0 => one_, 2 => bd.lift(-1)), Int(h.r)))
+    else
+        addq!(A, SymExp(h.r, copy(h.ts)))
+        addq!(B, SymExp(h.r, copy(h.ts)))
+        if symbolic(h) || !isinteger(h.r)
+            r1 = exp_term(bd, SymExp(rc.r - 1, copy(rc.ts)))
+            ht = exp_term(bd, h)
+            push!(cs, mk(bd, :/, mk(bd, :^, ct, r1),
+                         mk(bd, :*, mk(bd, :^, mk(bd, :+, one_, st), ht), mk(bd, :^, mk(bd, :+, one_, mk(bd, :*, bd.lift(-1), st)), ht))))
+        end
+    end
+    (nonint(A) || nonint(B)) || return nothing
+    push!(cs, mk(bd, :/, bd.lift(sg), kt))
+    bu = Builder(bd.build, bd.lift, st, bd.consts)
+    linfs = Tuple{Any,Any,Any,SymExp}[(mk(bd, :+, one_, st), one_, one_, A),
+                                      (mk(bd, :+, one_, mk(bd, :*, bd.lift(-1), st)), one_, bd.lift(-1), B)]
+    two_linear_core(bu, f, cs, linfs, Any[(P, 1)])
 end
