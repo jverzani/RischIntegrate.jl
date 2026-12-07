@@ -813,6 +813,9 @@ function trig_lin_answer(bd::Builder, f, xk::String, w, kt, fs::Symbol, fc::Symb
         qt = exp_term(bd, q)
         push!(cs, nonint(q) ? mk(bd, :/, mk(bd, :^, base, qt), mk(bd, :^, L, qt)) : mk(bd, :^, α, qt))
     end
+    # (a non-integer exponent in the integrand itself; else the other steps: (1 + sin w)² cos² w is elementary, though
+    # h below is a half-integer)
+    (nonint(A) || nonint(B) || nonint(rc)) || return nothing
     # dx = ds/(sg k cos w): cos^(r-1) w, h = (r - 1)/2 on each of 1 ± s
     h = SymExp((rc.r - 1) / 2, Any[mk(bd, :*, bd.lift(1 // 2), u) for u in rc.ts])
     if !nonint(h) && h.r >= 0
@@ -827,7 +830,6 @@ function trig_lin_answer(bd::Builder, f, xk::String, w, kt, fs::Symbol, fc::Symb
                          mk(bd, :*, mk(bd, :^, mk(bd, :+, one_, st), ht), mk(bd, :^, mk(bd, :+, one_, mk(bd, :*, bd.lift(-1), st)), ht))))
         end
     end
-    (nonint(A) || nonint(B)) || return nothing
     push!(cs, mk(bd, :/, bd.lift(sg), kt))
     bu = Builder(bd.build, bd.lift, st, bd.consts)
     linfs = Tuple{Any,Any,Any,SymExp}[(mk(bd, :+, one_, st), one_, one_, A),

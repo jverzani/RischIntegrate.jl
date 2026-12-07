@@ -24,6 +24,8 @@ import RischIntegrate as Risch
     @test T(:(u ^ 1)) == :u
     @test T(:(6 / 4)) == 3 // 2
     @test T(:($(2 // 1) * u)) == :(2u)
+    # (_₂F₁'s rational parameters stay quotients: HypergeometricFunctions throws for Rational ones near z = 1)
+    @test T(Expr(:call, :_₂F₁, Expr(:call, :/, 1, 2), 1, Expr(:call, :/, 3, 2), :z)) == Expr(:call, :_₂F₁, Expr(:call, :/, 1, 2), 1, Expr(:call, :/, 3, 2), :z)
     @test T(:(0.5 * u)) == :(0.5u)                                      # (a Float kept as it is)
     @test T(:(typemax(Int) * 2 * u)) isa Expr                           # (no overflow)
     @test T(Expr(:call, :*, typemax(Int), 2, :u)) == Expr(:call, :*, typemax(Int), 2, :u)
