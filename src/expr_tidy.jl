@@ -190,6 +190,10 @@ function tidy_real_expr(t)
         tidy_num(as[1]) && iszero(as[1]) && return 1
     elseif op === :log && length(as) == 1
         tidy_num(as[1]) && isone(as[1]) && return 0
+    elseif op === :_₂F₁
+        # (a rational parameter stays a quotient, 3/2 for 3//2, as hyp2f1_term writes it: HypergeometricFunctions'
+        # _₂F₁ with Rational parameters throws for z near 1)
+        as = Any[(a isa Rational && !isone(denominator(a))) ? Expr(:call, :/, numerator(a), denominator(a)) : a for a in as]
     end
     Expr(:call, op, as...)
 end
