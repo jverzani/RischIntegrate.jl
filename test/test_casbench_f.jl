@@ -49,4 +49,13 @@ end
     end
     @test !isempty(seen)
     @test all(T -> T <: SymEngine.Basic, seen)
+    # (nor about a step's placeholder: step QW's ϖ, for the roots of a + b sin x + c sin² x, made SymJIntegrate's cases;
+    # it is asked about each root's formula, (-b ± √(b² - 4ac))/(2c), instead)
+    asked = Any[]
+    for f in (:(cos(x)^3/(a + b*sin(x) + c*sin(x)^2)), :(csc(x)/(a + b*sin(x) + c*sin(x)^2)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, sign = p -> (push!(asked, p); nothing))
+        @test !occursin("ϖ", string(F))
+    end
+    @test !any(p -> occursin("ϖ", string(p)), asked)
+    @test any(p -> occursin("sqrt", string(p)), asked)
 end

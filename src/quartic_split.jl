@@ -87,13 +87,6 @@ function integrate_quartic_split(f, x; build = nothing, lift = nothing, verify::
     hx = isempty(hs) ? 1 : length(hs) == 1 ? hs[1] : Expr(:call, :*, hs...)
     xs = Symbol(xk)
     g = Expr(:call, :/, hx, Expr(:call, :-, gk, W))
-    G = try
-        risch_integrate(g, xs; build = expr_build, lift = identity, verify = verify)
-    catch err
-        (err isa RischNotImplemented || err isa NotElementary || err isa RischError) || rethrow()
-        return nothing
-    end
-    (G isa IntegralWithRootSums || has_special(G)) && return nothing
     # (T was built from an Expr: its parameters are Symbols, written back as the user's terms; casbench F 244,
     # csc(x)/(a + b sin x + c sin² x) with SymJ terms)
     consts = ConstGen[(g.kind in (:sym, :symlog) && haskey(leaves, string(g.term))) ?
@@ -109,7 +102,32 @@ function integrate_quartic_split(f, x; build = nothing, lift = nothing, verify::
         ex isa Expr && ex.head === :call || return ex
         b0.build(op_function(ex), (back(a, w) for a in ex.args[2:end])...)
     end
-    F = mk(b0, :/, mk(b0, :+, back(G, wterm(1)), mk(b0, :*, b0.lift(-1), back(G, wterm(-1)))), sΔ)
+    # G(W) = ∫ h/(g - W) dx, an identity in W. With the caller's sign oracle, once for each root: a question in W is
+    # asked about the root, W replaced by its formula w± = (-A₁ ± √Δ)/(2A₂) in the caller's terms (the oracle may
+    # answer differently for w₊ and w₋); without one, G(W) once for both
+    function inner(σ)
+        defs = σ === nothing ? nothing : Dict{String,Any}(QW_NAME => wterm(σ))
+        G = try
+            Base.ScopedValues.with(ORACLE_PLACEHOLDERS => defs) do
+                risch_integrate(g, xs; build = expr_build, lift = identity, verify = verify)
+            end
+        catch err
+            (err isa RischNotImplemented || err isa NotElementary || err isa RischError) || rethrow()
+            return nothing
+        end
+        (G isa IntegralWithRootSums || has_special(G)) ? nothing : G
+    end
+    if SIGN_ORACLE[] === nothing
+        G = inner(nothing)
+        G === nothing && return nothing
+        Gp, Gm = G, G
+    else
+        Gp = inner(1)
+        Gp === nothing && return nothing
+        Gm = inner(-1)
+        Gm === nothing && return nothing
+    end
+    F = mk(b0, :/, mk(b0, :+, back(Gp, wterm(1)), mk(b0, :*, b0.lift(-1), back(Gm, wterm(-1)))), sΔ)
     (verify && !numeric_antiderivative(f, F, xk)) && return nothing
     F
 end

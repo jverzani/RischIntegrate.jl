@@ -470,6 +470,9 @@ struct SignOracle
 end
 SignOracle(f, build, lift, x, cache) = SignOracle(f, build, lift, x, cache, Dict{String,Any}())
 const SIGN_ORACLE = Base.ScopedValues.ScopedValue{Union{Nothing,SignOracle}}(nothing)
+# a step's placeholder symbols and their formulas in the caller's terms (step QW: ϖ ↦ w± = (-A₁ ± √Δ)/(2A₂)): a
+# question in a placeholder is asked about its formula, so that the caller sees its own parameters only
+const ORACLE_PLACEHOLDERS = Base.ScopedValues.ScopedValue{Union{Nothing,Dict{String,Any}}}(nothing)
 # the oracle's 0 for an expression that is not identically 0: a special case of the parameters. Not a
 # RischNotImplemented, which other methods catch to try theirs (that do not ask); `risch_integrate` turns
 # it into one.
@@ -478,13 +481,22 @@ struct SignOracleZero <: Exception
 end
 
 function oracle_ask(o::SignOracle, key, t)
+    # (a step that works on Expr asks about an Expr, :(1 / c): asked in the caller's terms, as the `sign` contract
+    # says; undecided when it cannot be rebuilt; casbench F 356, 423 with SymJ terms. A placeholder with a formula is
+    # asked about the formula, and cached with it: step QW asks about ϖ once for each root)
+    defs = ORACLE_PLACEHOLDERS[]
+    used = defs === nothing ? String[] :
+           sort!([k for k in keys(collect_leaves!(Dict{String,Any}(), t)) if haskey(defs, k)])
+    isempty(used) || (key = (key, [string(defs[k]) for k in used]))
     get!(o.cache, key) do
-        # (a step that works on Expr asks about an Expr, :(1 / c): asked in the caller's terms, as the `sign` contract
-        # says; undecided when it cannot be rebuilt; casbench F 356, 423 with SymJ terms)
-        if (t isa Expr || t isa Symbol) && !(o.x isa Symbol || o.x isa Expr)
+        if ((t isa Expr || t isa Symbol) && !(o.x isa Symbol || o.x isa Expr)) || !isempty(used)
             t = oracle_term(o, t)
             t === nothing && return nothing
         end
+        # (a question in a name the integrand does not have, a step's placeholder without a formula: undecided, not
+        # asked; the caller would make cases on a symbol it never wrote)
+        isempty(o.leaves) || all(k -> haskey(o.leaves, k) || k == string(o.x) || k in ("π", "pi", "ℯ"),
+                                 keys(collect_leaves!(Dict{String,Any}(), t))) || return nothing
         s = o.f(t)
         s === nothing && return nothing
         s in (-1, 0, 1) || throw(ArgumentError("the sign oracle returned $s for $t: +1, -1, 0 or nothing expected"))
@@ -493,11 +505,16 @@ function oracle_ask(o::SignOracle, key, t)
 end
 # an Expr as a term of the oracle's type: its symbols as the integrand's leaves, numbers lifted; nothing on failure
 function oracle_term(o::SignOracle, e)
+    defs = ORACLE_PLACEHOLDERS[]
     function rb(t)
+        defs !== nothing && !safe_iscall(t) && haskey(defs, string(t)) && return defs[string(t)]
         t isa Symbol && return haskey(o.leaves, string(t)) ? o.leaves[string(t)] : throw(ArgumentError("unknown leaf $t"))
         t isa Number && return o.lift(t)
-        (t isa Expr && t.head === :call) || throw(ArgumentError("not a call: $t"))
-        o.build(op_function(t), map(rb, t.args[2:end])...)
+        t isa Expr && t.head === :call && return o.build(op_function(t), map(rb, t.args[2:end])...)
+        # (a term of the caller's type: rebuilt where it holds a placeholder, else as it is)
+        safe_iscall(t) && !isempty(arguments(t)) && return o.build(op_function(t), map(rb, arguments(t))...)
+        t isa Expr && throw(ArgumentError("not a call: $t"))
+        t
     end
     try
         rb(e)
