@@ -299,7 +299,8 @@ function build_tower(f, xk::String; constants::Union{Nothing,Type} = nothing, su
             end
         end
     end
-    throw(RischError("could not find a consistent exponential generator"))
+    # (the retries used up: a limitation of the tower, not a failed check; casbench F 527, (c + d x) sech(a + b x)³)
+    throw(RischNotImplemented("could not find a consistent exponential generator"))
 end
 
 # the logs log(u) of f with a parameter in u, when f also has a power with a non-rational exponent: parsed first, so

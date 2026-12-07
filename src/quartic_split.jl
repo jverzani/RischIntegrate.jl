@@ -94,7 +94,11 @@ function integrate_quartic_split(f, x; build = nothing, lift = nothing, verify::
         return nothing
     end
     (G isa IntegralWithRootSums || has_special(G)) && return nothing
-    b0 = Builder(build === nothing ? auto_build(f, x) : build, lift === nothing ? auto_lift(f, x) : lift, x, T.consts)
+    # (T was built from an Expr: its parameters are Symbols, written back as the user's terms; casbench F 244,
+    # csc(x)/(a + b sin x + c sin² x) with SymJ terms)
+    consts = ConstGen[(g.kind in (:sym, :symlog) && haskey(leaves, string(g.term))) ?
+                      ConstGen(g.kind, g.arg, leaves[string(g.term)]) : g for g in T.consts]
+    b0 = Builder(build === nothing ? auto_build(f, x) : build, lift === nothing ? auto_lift(f, x) : lift, x, consts)
     sΔ = mk(b0, :sqrt, cterm(b0, Δ))
     wterm(σ) = mk(b0, :/, mk(b0, :+, cterm(b0, -A1), σ == 1 ? sΔ : mk(b0, :*, b0.lift(-1), sΔ)),
                   cterm(b0, cfromQ(ctype(T), Q(2)) * A2))

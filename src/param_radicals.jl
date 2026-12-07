@@ -466,7 +466,9 @@ struct SignOracle
     lift::Any
     x::Any
     cache::Dict{Any,Union{Int,Nothing}}
+    leaves::Dict{String,Any}      # the integrand's leaves by name: an Expr question rebuilt in the caller's terms
 end
+SignOracle(f, build, lift, x, cache) = SignOracle(f, build, lift, x, cache, Dict{String,Any}())
 const SIGN_ORACLE = Base.ScopedValues.ScopedValue{Union{Nothing,SignOracle}}(nothing)
 # the oracle's 0 for an expression that is not identically 0: a special case of the parameters. Not a
 # RischNotImplemented, which other methods catch to try theirs (that do not ask); `risch_integrate` turns
@@ -477,10 +479,31 @@ end
 
 function oracle_ask(o::SignOracle, key, t)
     get!(o.cache, key) do
+        # (a step that works on Expr asks about an Expr, :(1 / c): asked in the caller's terms, as the `sign` contract
+        # says; undecided when it cannot be rebuilt; casbench F 356, 423 with SymJ terms)
+        if (t isa Expr || t isa Symbol) && !(o.x isa Symbol || o.x isa Expr)
+            t = oracle_term(o, t)
+            t === nothing && return nothing
+        end
         s = o.f(t)
         s === nothing && return nothing
         s in (-1, 0, 1) || throw(ArgumentError("the sign oracle returned $s for $t: +1, -1, 0 or nothing expected"))
         Int(s)
+    end
+end
+# an Expr as a term of the oracle's type: its symbols as the integrand's leaves, numbers lifted; nothing on failure
+function oracle_term(o::SignOracle, e)
+    function rb(t)
+        t isa Symbol && return haskey(o.leaves, string(t)) ? o.leaves[string(t)] : throw(ArgumentError("unknown leaf $t"))
+        t isa Number && return o.lift(t)
+        (t isa Expr && t.head === :call) || throw(ArgumentError("not a call: $t"))
+        o.build(op_function(t), map(rb, t.args[2:end])...)
+    end
+    try
+        rb(e)
+    catch err
+        err isa InterruptException && rethrow()
+        nothing
     end
 end
 # the oracle's sign of a constant c (not identically 0), or nothing (no oracle, undecided, or c has no term)

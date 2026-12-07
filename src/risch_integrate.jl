@@ -100,7 +100,7 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
     end
     if sign !== nothing
         o = SignOracle(sign, build === nothing ? auto_build(f, x) : build, lift === nothing ? auto_lift(f, x) : lift,
-                       x, Dict{Any,Union{Int,Nothing}}())
+                       x, Dict{Any,Union{Int,Nothing}}(), collect_leaves!(Dict{String,Any}(), f))
         return try
             Base.ScopedValues.with(SIGN_ORACLE => o) do
                 F = risch_integrate(f, x; build = build, lift = lift, verify = verify)

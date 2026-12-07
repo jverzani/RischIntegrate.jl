@@ -95,7 +95,8 @@ lift_poly(p::UPoly{R}, ::Type{R}) where {R} = p
 # step EC: log pieces (c, :log, a) at the base of a real form (Step 7): a real argument a with one
 # sign where all of pos are positive: log(-a) if negative; both signs: (c/2) log(a²)
 function real_log_signs(T::Tower, pieces, pos)
-    R = typeof(pos[1].num).parameters[1]
+    # (no constraints: the whole line, in the coefficient type of each argument; casbench F 502, 1/(a + a cosh(c + d x))^(3/2))
+    R = isempty(pos) ? nothing : typeof(pos[1].num).parameters[1]
     C = ctype(T)
     out = Any[]
     for pc in pieces
@@ -103,7 +104,7 @@ function real_log_signs(T::Tower, pieces, pos)
             a = level_down(T, pc[3])
             w = real_poly(a.num * a.den)
             w === nothing && (push!(out, pc); continue)
-            w isa UPoly{R} || (w = try lift_poly(w, R) catch; nothing end)
+            R === nothing || w isa UPoly{R} || (w = try lift_poly(w, R) catch; nothing end)
             w === nothing && (push!(out, pc); continue)
             S = signs_on(pos, w)
             if S == Set([-1])

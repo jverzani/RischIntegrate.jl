@@ -191,7 +191,7 @@ function deferred_call(x, op, args)
     @nospecialize
     mt(o, a) = maketerm_call(typeof(x), o, a)
     if op in EXACT_OPS && all(a -> a isa Number, args)    # an integer value (sqrt(1), log(1)) as an integer
-        v = op(args...)
+        v = exact_value(op, args)
         v isa AbstractFloat && isinteger(v) && abs(v) < 2^53 && return Int(v)
     end
     if op === (^) && length(args) == 2
@@ -199,7 +199,28 @@ function deferred_call(x, op, args)
         r === nothing || return r
     end
     r = mt(op, args)
-    r === nothing ? op(args...) : r
+    r === nothing ? complex_fallback(op, args) : r
+end
+# op(args...) for numbers, nothing where it has no real value (sqrt(-1), log(-2): built as terms instead)
+function exact_value(op, args)
+    @nospecialize
+    try
+        op(args...)
+    catch e
+        e isa DomainError || rethrow()
+        nothing
+    end
+end
+# op(args...), at complex values when it has no real one (sqrt(-1) = im, for a term type that builds no sqrt(-1);
+# casbench F 62, a SymJ integrand)
+function complex_fallback(op, args)
+    @nospecialize
+    try
+        op(args...)
+    catch e
+        (e isa DomainError && op in EXACT_OPS && all(a -> a isa Real, args)) || rethrow()
+        op(complex.(args)...)
+    end
 end
 # n^e for a number n and e = p/2 or p/3, from sqrt(n) or cbrt(n) built by `mt`; nothing otherwise
 function root_power(mt, n, e)
@@ -210,7 +231,32 @@ function root_power(mt, n, e)
 end
 function auto_build(f, x)
     typeof(x) <: Function || return x isa Number ? default_build : (op, args...) -> exact_call(x, op, args)
-    (op, args...) -> any(a -> a isa Function, args) ? op(args...) : deferred_call(x, op, args)
+    (op, args...) -> any(a -> a isa Function, args) ? symbolic_call(x, op, args) : deferred_call(x, op, args)
+end
+# op on terms of a callable type; without a method (RischIntegrate's numeric polylog of a SymJ term, casbench F 185),
+# PolyLog's li2 and li, which such types may extend, else the call built with `maketerm`
+function symbolic_call(x, op, args)
+    @nospecialize
+    try
+        op(args...)
+    catch e
+        # (a term that is 0 as a denominator: generators taken as independent symbols that are not, √(d/e) beside √(-e)
+        # and 1/√d, casbench F 454; the term type's own division error, as a refusal)
+        (e isa DivideError || nameof(typeof(e)) === :DivisionByZero) &&
+            throw(RischNotImplemented("a term of the answer divides by zero: related parameter radicals"))
+        e isa MethodError || rethrow()
+        if op === polylog && length(args) == 2 && args[1] isa Integer
+            r = try
+                args[1] == 2 ? li2(args[2]) : PolyLog.li(args[1], args[2])
+            catch e2
+                e2 isa MethodError || rethrow()
+                nothing
+            end
+            r === nothing || return r
+        end
+        r = maketerm_call(typeof(x), op, args)
+        r === nothing ? rethrow() : r
+    end
 end
 
 # Other term types (SymbolicUtils): a call of sqrt, cbrt, log or exp on numbers only is built with
@@ -225,11 +271,11 @@ function exact_call(x, op, args)
     make() = (r = try maketerm(T, op, Any[args...], nothing) catch; nothing end; r isa T ? r : nothing)
     lifted() = (r = try op((a * one(x) for a in args)...) catch; nothing end; r isa T ? r : nothing)
     if op in EXACT_OPS && all(a -> a isa Number, args)
-        v = op(args...)
+        v = exact_value(op, args)
         v isa AbstractFloat && isinteger(v) && abs(v) < 2^53 && return Int(v)
         r = make()
         r === nothing && (r = lifted())
-        return r === nothing ? v : r
+        return r !== nothing ? r : v !== nothing ? v : complex_fallback(op, args)
     end
     try
         op(args...)
