@@ -1,5 +1,4 @@
 import RischIntegrate as Risch
-using HypergeometricFunctions: _₂F₁
 
 # step HS: powers of 1 ± sin w, 1 ± cos w beside polynomials in sin, cos (src/hyp_symbolic.jl, try_trig_lin_symbolic)
 @testset "Step HS: powers of 1 ± sin w, 1 ± cos w" begin
@@ -7,7 +6,8 @@ using HypergeometricFunctions: _₂F₁
     Risch.HYP_ANSWERS[] = true
     try
         sub(ex, d) = ex isa Symbol ? get(d, ex, ex) : ex isa Expr ? Expr(ex.head, (sub(a, d) for a in ex.args)...) : ex
-        evx(ex, v, x0) = Core.eval(Main, sub(ex, merge(v, Dict(:x => complex(x0)))))
+        # (_₂F₁ as RischIntegrate's: HypergeometricFunctions is not a test dependency)
+        evx(ex, v, x0) = Core.eval(Main, sub(ex, merge(v, Dict{Symbol,Any}(:x => complex(x0), :_₂F₁ => Risch._₂F₁))))
         # F′ = f by central differences at real points, two sets of parameter values
         function hok(f, F)
             for vals in (Dict(:a => 1.3, :c => 0.7, :e => 0.2, :f => 1.1, :d => 0.9, :m => 0.4, :n => 0.35,
