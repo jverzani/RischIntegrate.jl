@@ -1,40 +1,22 @@
 # ---------------------------------------------------------------------------
 # Output of `domain = :complex`:
-#  * `complex_real_first`: for integrands free of parameters built from + - * /, integer powers, exp and the
-#    trigonometric and hyperbolic functions, the real-mode answer when it is elementary and passes the
-#    holomorphic check: ∫ 1/(x⁴ + 1) with logarithms and atan, not a RootSum object; ∫ eˣ sin x as
-#    eˣ (sin x - cos x)/2. Real mode runs on Expr in a :real scope of its own and the answer is rebuilt in the
+#  * `complex_real_first`: for integrands without i, the real-mode answer when it is elementary (or has erf, erfi,
+#    ₂F₁) and passes the holomorphic check at every sign pattern of the parameters: ∫ 1/(x⁴ + 1) with logarithms
+#    and atan, not a RootSum object; ∫ eˣ sin x as eˣ (sin x - cos x)/2; ∫ 1/(x² + a) as atan(x/√a)/√a. Real mode runs on Expr in a :real scope of its own and the answer is rebuilt in the
 #    caller's term type outside it, so the caller's build and lift only see :complex;
 #  * a tidy pass on Expr answers, which the complex routes build by hand: zero terms and unit factors dropped,
 #    sqrt(1), exp(0), t^1 and sums of numbers folded (a complex zero beside a symbol kept: it makes √(a + 0im)
 #    evaluate at a < 0), A (1/A) and A/A cancelled; √c and
 #    log c of a negative literal as i √(-c) and log(-c) + iπ, so that the answer evaluates in Julia (sqrt(-1) throws).
 # ---------------------------------------------------------------------------
-const REAL_FIRST_OPS = (:+, :-, :*, :/, :exp, :sin, :cos, :tan, :cot, :sec, :csc, :sinh, :cosh, :tanh, :coth,
-                        :sech, :csch)
-
-# f built only from REAL_FIRST_OPS, integer powers, x, numbers and parameters
-function real_first_input(t)
-    safe_iscall(t) || return true
-    args = arguments(t)
-    isempty(args) && return true
-    n = opname(operation(t))
-    if n === :^
-        length(args) == 2 || return false
-        r = leaf_rational(args[2])
-        (r !== nothing && isinteger(r)) || return false
-        return real_first_input(args[1])
-    end
-    n in REAL_FIRST_OPS && all(real_first_input, args)
-end
-
 # the real-mode answer of f when it is a term (no RootSum), else nothing. Real mode runs on Expr with the package's
 # own builder, in a :real scope of its own, and the answer is rebuilt in the caller's term type outside it: the
 # caller's build and lift only ever see :complex (the domain of nested calls is the outer one's)
 function complex_real_first(f, x; build, lift, verify::Bool)
-    # (no parameters: real mode chooses forms by their signs, erfi(√a x) for a > 0 or atan vs atanh, where complex mode
-    # answers for every real value at once)
-    (real_first_input(f) && !has_param_not_i(f, string(x))) || return nothing
+    # (parameters allowed: real mode chooses forms by their signs, erfi(√a x) for a > 0 or atan vs atanh, where complex
+    # mode answers for every real value at once, so the answer is checked as a holomorphic antiderivative at several
+    # sign patterns of the parameters below, and refused when one fails; 2026-12-06: real mode's answers pass that
+    # check for 2320 of the 2990 sample's 2416 it verifies, against 942 for the complex routes)
     # (nor with i: real mode integrates over ℚ(i) and takes real and imaginary parts, ½ log(1 + x²) + i atan x for
     # 1/(x - i), where complex mode writes log(x - i))
     has_imag_unit(f) && return nothing
@@ -47,7 +29,9 @@ function complex_real_first(f, x; build, lift, verify::Bool)
         end
         # (an elementary answer only: Ei, Si, Ci, polylogarithms and the real forms of real mode have no complex
         # methods, and the complex routes return those as objects that evaluate them; Gaussians go there too)
-        (F isa IntegralWithRootSums || !real_first_output(F)) ? nothing : F
+        (F isa IntegralWithRootSums || !real_first_output(F)) && return nothing
+        # (a holomorphic antiderivative for every real value of the parameters: at each sign pattern)
+        complex_answer_ok_signs(fe, F, string(xs)) ? F : nothing
     catch err
         (err isa RischNotImplemented || err isa NotElementary || err isa RischError) || rethrow()
         nothing
@@ -62,8 +46,9 @@ function complex_real_first(f, x; build, lift, verify::Bool)
 end
 # (elementary only: the complex routes write Gaussians with erfi throughout, and their answer object evaluates the
 # pair of sin(x²) without the cancellation of two erf terms near 0)
+# (and erf, erfi, ₂F₁, which Julia evaluates at complex arguments; not Ei, Si, Ci, the polylogarithms' real parts)
 const REAL_FIRST_OUT = (:+, :-, :*, :/, :^, :exp, :log, :sqrt, :sin, :cos, :tan, :cot, :sec, :csc, :sinh, :cosh,
-                        :tanh, :coth, :sech, :csch, :atan, :asin, :acos, :asinh, :acosh, :atanh)
+                        :tanh, :coth, :sech, :csch, :atan, :asin, :acos, :asinh, :acosh, :atanh, :erf, :erfi, :_₂F₁)
 real_first_output(t) = !(safe_iscall(t) && !isempty(arguments(t))) ||
     (opname(operation(t)) in REAL_FIRST_OUT && all(real_first_output, arguments(t)))
 

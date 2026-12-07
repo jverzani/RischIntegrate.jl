@@ -24,8 +24,9 @@ function complex_check_value(t, xk::String, z)
     term_value(t, xk, z)
 end
 
-# the parameters of f (leaves other than x and constants), each at a generic real value
-function complex_check_params(f, xk::String)
+# the parameters of f (leaves other than x and constants), each at a generic real value (times the sign signs[k] of
+# the k-th parameter, when given)
+function complex_check_params(f, xk::String; signs = nothing)
     names = String[]
     function walk(t)
         if safe_iscall(t) && !isempty(arguments(t))
@@ -38,12 +39,13 @@ function complex_check_params(f, xk::String)
     end
     walk(f)
     sort!(names)
-    Dict{String,ComplexF64}(n => ComplexF64(0.7 + 0.37k) for (k, n) in enumerate(names))
+    Dict{String,ComplexF64}(n => ComplexF64((signs === nothing ? 1 : signs[mod1(k, length(signs))]) * (0.7 + 0.37k))
+                            for (k, n) in enumerate(names))
 end
 
 # true when F′ = f at two usable points or more (see the header)
-function complex_answer_ok(f, F, xk::String)
-    pv = complex_check_params(f, xk)
+function complex_answer_ok(f, F, xk::String; signs = nothing)
+    pv = complex_check_params(f, xk; signs = signs)
     Base.ScopedValues.with(LEAF_VALUES => pv) do
         val(z) = F isa ComplexIntegralWithRootSums ? F(z) : complex_check_value(F, xk, z)
         good = 0
@@ -65,4 +67,13 @@ function complex_answer_ok(f, F, xk::String)
         end
         good >= 2
     end
+end
+
+# F′ = f with the parameters at each sign pattern: all positive, all negative, alternating either way (a real-mode
+# answer chosen for one sign, √(-a) or atanh where a > 0 needs atan, fails at another)
+const SIGN_PATTERNS = ([1], [-1], [1, -1], [-1, 1])
+function complex_answer_ok_signs(f, F, xk::String)
+    np = length(complex_check_params(f, xk))
+    pats = np == 0 ? SIGN_PATTERNS[1:1] : np == 1 ? SIGN_PATTERNS[1:2] : SIGN_PATTERNS
+    all(s -> complex_answer_ok(f, F, xk; signs = s), pats)
 end
