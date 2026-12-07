@@ -9,14 +9,43 @@
 #    evaluate at a < 0), A (1/A) and A/A cancelled; √c and
 #    log c of a negative literal as i √(-c) and log(-c) + iπ, so that the answer evaluates in Julia (sqrt(-1) throws).
 # ---------------------------------------------------------------------------
+# an Expr answer with (0 + 0im) added to the argument of sqrt, log, a non-integer power and the inverse functions
+# wherever it has a parameter (a leaf other than x and constants)
+const CZ_OPS = (:sqrt, :log, :asin, :acos, :atanh, :acosh, :acoth, :asec, :acsc)
+function complex_zero_args(t, xk::String)
+    t isa Expr && t.head === :call || return t
+    as = Any[complex_zero_args(a, xk) for a in t.args[2:end]]
+    op = t.args[1]
+    haspar(u) = u isa Symbol ? !(string(u) in (xk, "π", "pi", "ℯ", "im")) :
+                u isa Expr ? any(haspar, u.head === :call ? u.args[2:end] : u.args) : false
+    cz(u) = Expr(:call, :+, u, Complex(0, 0))
+    if op in CZ_OPS && length(as) == 1 && haspar(as[1])
+        as[1] = cz(as[1])
+    elseif op === :^ && length(as) == 2 && !(as[2] isa Integer) && !(as[2] isa Rational && isone(denominator(as[2]))) &&
+           haspar(as[1])
+        as[1] = cz(as[1])
+    end
+    Expr(:call, op, as...)
+end
+
+has_log_of_exp(t) = safe_iscall(t) && !isempty(arguments(t)) &&
+    ((opname(operation(t)) === :log && has_op(arguments(t)[1], :exp)) || any(has_log_of_exp, arguments(t)))
+
 # the real-mode answer of f when it is a term (no RootSum), else nothing. Real mode runs on Expr with the package's
 # own builder, in a :real scope of its own, and the answer is rebuilt in the caller's term type outside it: the
 # caller's build and lift only ever see :complex (the domain of nested calls is the outer one's)
+# (off: the complex routes only, as the tests of those routes run them)
+const REAL_FIRST = Ref(true)
 function complex_real_first(f, x; build, lift, verify::Bool)
     # (parameters allowed: real mode chooses forms by their signs, erfi(√a x) for a > 0 or atan vs atanh, where complex
     # mode answers for every real value at once, so the answer is checked as a holomorphic antiderivative at several
     # sign patterns of the parameters below, and refused when one fails; 2026-12-06: real mode's answers pass that
     # check for 2320 of the 2990 sample's 2416 it verifies, against 942 for the complex routes)
+    # (nor with a logarithm of an exponential: real mode writes log(exp(u)) as u, which holds while |Im u| < π only, and
+    # complex mode keeps written logarithms with their locally constant correction, x (log(exp(u)) - u); a jump far out,
+    # log(exp(sin(log x))), escapes the check below)
+    REAL_FIRST[] || return nothing
+    has_log_of_exp(f) && return nothing
     # (nor with i: real mode integrates over ℚ(i) and takes real and imaginary parts, ½ log(1 + x²) + i atan x for
     # 1/(x - i), where complex mode writes log(x - i))
     has_imag_unit(f) && return nothing
@@ -24,16 +53,23 @@ function complex_real_first(f, x; build, lift, verify::Bool)
     # skip that build)
     (f isa Expr && build !== nothing && build !== expr_build) && return nothing
     real_answer(fe, xs) = try
-        F = Base.ScopedValues.with(CALL_DOMAIN => :real) do
-            risch_integrate(fe, xs; build = expr_build, lift = identity, verify = verify)
+        F = real_first_timed() do
+            Base.ScopedValues.with(CALL_DOMAIN => :real) do
+                risch_integrate(fe, xs; build = expr_build, lift = identity, verify = verify)
+            end
         end
+        F === nothing && return nothing
         # (an elementary answer only: Ei, Si, Ci, polylogarithms and the real forms of real mode have no complex
         # methods, and the complex routes return those as objects that evaluate them; Gaussians go there too)
         (F isa IntegralWithRootSums || !real_first_output(F)) && return nothing
         # (a holomorphic antiderivative for every real value of the parameters: at each sign pattern)
-        complex_answer_ok_signs(fe, F, string(xs)) ? F : nothing
+        complex_answer_ok_signs(fe, F, string(xs)) || return nothing
+        # (a complex zero in each branch-cut argument with a parameter, as the complex routes write it: √(a + 0im)
+        # evaluates at a < 0 where √a throws)
+        complex_zero_args(F, string(xs))
     catch err
-        (err isa RischNotImplemented || err isa NotElementary || err isa RischError) || rethrow()
+        # (any failure of real mode is no answer here, a DivideError for log(x - x) too: the complex routes go on)
+        (err isa InterruptException || err isa TimedOut) && rethrow()
         nothing
     end
     try
@@ -44,11 +80,34 @@ function complex_real_first(f, x; build, lift, verify::Bool)
         nothing
     end
 end
+# real mode inside complex mode runs for REAL_FIRST_TIME[] seconds at most (within the call's own `timeout`): past it,
+# nothing, and the complex routes go on (2026-12-07: a radical integrand of the tests with parameters spent hours of
+# real mode in a resultant over a field of parameters)
+const REAL_FIRST_TIME = Ref(20.0)
+function real_first_timed(g)
+    s = call_state()
+    old, oldlimit = s.deadline, s.limit
+    cap = time_ns() + round(UInt64, 1e9 * REAL_FIRST_TIME[])
+    inner = cap < old
+    if inner
+        s.deadline, s.limit = cap, REAL_FIRST_TIME[]
+    end
+    try
+        g()
+    catch err
+        # (the call's own deadline passed too: its TimedOut, for the caller)
+        (err isa TimedOut && inner && time_ns() < old) || rethrow()
+        nothing
+    finally
+        s.deadline, s.limit = old, oldlimit
+    end
+end
 # (elementary only: the complex routes write Gaussians with erfi throughout, and their answer object evaluates the
 # pair of sin(x²) without the cancellation of two erf terms near 0)
-# (and erf, erfi, ₂F₁, which Julia evaluates at complex arguments; not Ei, Si, Ci, the polylogarithms' real parts)
+# (and ₂F₁, which Julia evaluates at complex arguments; not Ei, Si, Ci, the polylogarithms' real parts, nor erf and
+# erfi: real mode chooses between them by the sign of a parameter, complex mode writes erfi throughout)
 const REAL_FIRST_OUT = (:+, :-, :*, :/, :^, :exp, :log, :sqrt, :sin, :cos, :tan, :cot, :sec, :csc, :sinh, :cosh,
-                        :tanh, :coth, :sech, :csch, :atan, :asin, :acos, :asinh, :acosh, :atanh, :erf, :erfi, :_₂F₁)
+                        :tanh, :coth, :sech, :csch, :atan, :asin, :acos, :asinh, :acosh, :atanh, :_₂F₁)
 real_first_output(t) = !(safe_iscall(t) && !isempty(arguments(t))) ||
     (opname(operation(t)) in REAL_FIRST_OUT && all(real_first_output, arguments(t)))
 

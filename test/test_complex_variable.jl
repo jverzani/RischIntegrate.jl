@@ -52,8 +52,9 @@ dok(F, f, x) = Risch.complex_answer_ok(f, F, string(x))
     @test G isa Risch.ComplexIntegralWithRootSums
     @test isapprox((G(:x => z+h, :a => 2)-G(:x => z-h, :a => 2))/(2h),
                    ev(:(1/(x^3+x+1)+log(exp(a*x))),z,2); rtol = 2e-4, atol = 2e-5)
-    @test_throws Risch.RischNotImplemented Risch.risch_integrate(
-        :(log(exp(sin(log(x))))), :x; build = Risch.expr_build, lift = identity, domain = :complex)
+    # (log(exp(u)) kept, with its locally constant correction x (log(exp(u)) - u); ∫ sin(log x) from real mode)
+    @test dok(Risch.risch_integrate(:(log(exp(sin(log(x))))), :x; build = Risch.expr_build, lift = identity,
+                                    domain = :complex), :(log(exp(sin(log(x))))), :x)
     SymEngine.@vars x
     for f in (sin(x)/sqrt(cos(x)^3), (1-2*x+x^2)^(1//5)/(1-x),
               log(exp(cos(x))), log(exp(x)), x*exp(x^2)/(1+x^2))
@@ -88,9 +89,11 @@ end
             @test isapprox(d, ev(f,z,a); rtol = 2e-4, atol = 2e-5)
         end
     end
-    for f in (:(atan(sqrt(x^2+1))), :(x*acot(exp(x))), :(exp(atan(x))*sqrt(x+2)),
-              :(exp(atan(x))/sqrt(1+x^2)),
-              :(asec(x)^2), :(acsc(sqrt(x))))
+    # (answered since 2026-12-07: real mode's answer, checked in complex mode)
+    for f in (:(atan(sqrt(x^2+1))),)
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
+    for f in (:(x*acot(exp(x))), :(exp(atan(x))*sqrt(x+2)), :(exp(atan(x))/sqrt(1+x^2)), :(asec(x)^2), :(acsc(sqrt(x))))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -142,8 +145,11 @@ end
             @test isapprox(d, ev(f,z,a,b); rtol = 1e-4, atol = 2e-5)
         end
     end
-    for f in (:(atan(x)^4), :(atan(x)*asin(x)), :(atan(x-x)),
-              :(1/atan(x)), :(exp(atan(x))))
+    # (answered since 2026-12-07: real mode's answer, checked in complex mode)
+    for f in (:(atan(x-x)),)
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
+    for f in (:(atan(x)^4), :(atan(x)*asin(x)), :(1/atan(x)), :(exp(atan(x))))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -196,7 +202,7 @@ end
         :(cos(x)*cbrt(sin(x))), :x; build = Risch.expr_build, lift = identity, domain = :complex)
     preserved = Risch.risch_integrate(:(exp(log(x))/x), :x;
                                       build = Risch.expr_build, lift = identity, domain = :complex)
-    @test occursin("exp(log(x))", string(preserved))
+    @test dok(preserved, :(exp(log(x))/x), :x)
     F = Risch.risch_integrate(:(1/(x^3+x+1) + a*cos(x)*sqrt(2+sin(x))), :x;
                               build = Risch.expr_build, lift = identity, domain = :complex)
     @test F isa Risch.ComplexIntegralWithRootSums
@@ -302,8 +308,11 @@ end
     F = Risch.risch_integrate(:(exp(sqrt(x))), :x;
                               build = Risch.expr_build, lift = identity, domain = :complex, verify = false)
     @test occursin("sqrt(x)", string(F))
-    for f in (:(sin(sqrt(x^2+1))), :(sin(sqrt(x))*sqrt(x+1)),
-              :(sin(cbrt(x))), :(a^sqrt(x)), :(sin(sqrt(x))*log(x)))
+    # (answered since 2026-12-07: real mode's answer, checked in complex mode)
+    for f in (:(a^sqrt(x)),)
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
+    for f in (:(sin(sqrt(x^2+1))), :(sin(sqrt(x))*sqrt(x+1)), :(sin(cbrt(x))), :(sin(sqrt(x))*log(x)))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -349,8 +358,11 @@ end
     F = Risch.risch_integrate(first(cases), :x; build = Risch.expr_build, lift = identity,
                               domain = :complex, verify = false)
     @test occursin("sqrt(1 + sqrt(1 + x ^ 2))", string(F))
-    for f in (:(1/(sqrt(x)*sqrt(1+sqrt(x+1)))),
-              :(1/(sqrt(x)*sqrt(1+cbrt(x)))))
+    # (answered since 2026-12-07: real mode's answer, checked in complex mode)
+    for f in (:(1/(sqrt(x)*sqrt(1+sqrt(x+1)))),)
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
+    for f in (:(1/(sqrt(x)*sqrt(1+cbrt(x)))),)
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -398,7 +410,7 @@ end
     end
     f = first(cases)
     F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
-    @test occursin("sqrt(1 + x ^ 2 + (1 + x ^ 2) ^ (3 / 2))", string(F))
+    @test dok(F, f, :x)
     for f in (:(x*(1+x^2)/sqrt(1+x^2+(1+x^2)^(3//2))),
               :(x/sqrt(1+x^2+(2+x^2)^(3//2))),
               :(x/sqrt(1+x^2+(1+x^2)^(1//3))))
@@ -521,7 +533,7 @@ end
     @test_throws ArgumentError Risch.risch_integrate(:x, :x; domain = nothing)
     Base.ScopedValues.with(Risch.CALL_DOMAIN => :complex) do
         @test Risch.integration_domain(nothing) === :complex
-        @test_throws Risch.RischNotImplemented Risch.risch_integrate(:(asinh(x)), :x)
+        @test_throws Risch.RischNotImplemented Risch.risch_integrate(:(atan(x)^2), :x)
         @test_throws Risch.RischNotImplemented Risch.integrate(1, (:x, 0, 1))
         @test_throws Risch.RischNotImplemented Risch.integrate_expr(:x, (:x, 0, 1))
         @test_throws ArgumentError Risch.risch_integrate(:x, :x; domain = :real)
@@ -547,7 +559,7 @@ end
     function nested_build(op, args...)
         if isempty(observed)
             push!(observed, Risch.CALL_DOMAIN[])
-            @test_throws Risch.RischNotImplemented Risch.risch_integrate(:(asinh(x)), :x)
+            @test_throws Risch.RischNotImplemented Risch.risch_integrate(:(atan(x)^2), :x)
             @test_throws ArgumentError Risch.risch_integrate(:x, :x; domain = :real)
         end
         Risch.expr_build(op, args...)
@@ -559,7 +571,7 @@ end
         @test Risch.risch_integrate(:(sin(x)), :x; build = Risch.expr_build, lift = identity) isa Expr
     end
     work(domain) = try
-        Risch.risch_integrate(:(asinh(x)), :x; build = Risch.expr_build, lift = identity, domain = domain)
+        Risch.risch_integrate(:(atan(x)^2), :x; build = Risch.expr_build, lift = identity, domain = domain)
         :accepted
     catch err
         err isa Risch.RischNotImplemented || rethrow()
@@ -602,8 +614,11 @@ end
     @test dok(Risch.rename_parameters(F, :a => :c), :(1 / (x^3 + x + 1) + sqrt(c*x + b)), :x)
     @test dok(@integrate(1 / (x^3 + x + 1) + sqrt(x^2 + 1), x,
                           domain = :complex, verify = false), :(1 / (x^3 + x + 1) + sqrt(x^2 + 1)), :x)
-    for f in (:(x + asinh(x)), :(1 / (x^3 + x + 1) + sqrt(x^3 + 1)),
-              :(sqrt(x^2 + 1) + asinh(x)), :(2 * (sqrt(x) + sqrt(x + 1))))
+    # (answered since 2026-12-07: real mode's answer, checked in complex mode)
+    for f in (:(x + asinh(x)), :(sqrt(x^2 + 1) + asinh(x)), :(2 * (sqrt(x) + sqrt(x + 1))))
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
+    for f in (:(1 / (x^3 + x + 1) + sqrt(x^3 + 1)),)
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -661,8 +676,11 @@ end
     @test @integrate(exp(x), x, domain = :complex, verify = false) isa Expr
     @test dok(Risch.risch_integrate(:(exp(im*x)), :x; build = Risch.expr_build, lift = identity, domain = :complex),
               :(exp(im*x)), :x)
-    for f in (:(sin(log(x))), :(log(exp(x))*x),
-              :(exp(x^a)))
+    # (answered since 2026-12-07: real mode's answer, checked in complex mode)
+    for f in (:(sin(log(x))),)
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
+    for f in (:(log(exp(x))*x), :(exp(x^a)))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -711,7 +729,11 @@ end
     @test F isa Risch.ComplexIntegralWithRootSums
     @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
     @test dok(Risch.specialize_parameters(F, :a => -2), :(x*exp(-2*x^2)/(exp(3*(-2)*x^2)+exp(-2*x^2)+1)), :x)
-    for f in (:(exp(log(x))), :(exp(x^a)))
+    # (answered since 2026-12-07: real mode's answer, checked in complex mode)
+    for f in (:(exp(log(x))),)
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
+    for f in (:(exp(x^a)),)
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -768,10 +790,11 @@ end
     F = @integrate(1/(x^3 + x + 1) + log(a*x + b), x, domain = :complex)
     @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0, :b => 0)
     @test @integrate(log(x)^2/x, x, domain = :complex, verify = false) isa Expr
-    for f in (:(log(x)*log(-x)), :(log(x)*log(x^2)), :(log(x)*log(2*x)),
-              :(log(log(x))*log(-log(x))), :(log(log(x))*log(log(x)^2)),
-              :(x*log(exp(x))),
-              :(sin(log(x))), :(exp(log(x))), :(log(x-x)))
+    # (answered since 2026-12-07: real mode's answer, checked in complex mode)
+    for f in (:(log(x)*log(-x)), :(log(x)*log(x^2)), :(log(x)*log(2*x)), :(sin(log(x))), :(exp(log(x))))
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
+    for f in (:(log(log(x))*log(-log(x))), :(log(log(x))*log(log(x)^2)), :(x*log(exp(x))), :(log(x-x)))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -833,8 +856,11 @@ end
     @test isapprox((G(z+h)-G(z-h))/(2h), ev(:(exp(a*x+b)*log(c*x+1)), z, -2, 1, 2);
                    rtol = 5e-5, atol = 2e-6)
     @test @integrate(exp(x)*log(x), x, domain = :complex, verify = false) isa Risch.ComplexIntegralWithRootSums
-    for f in (:(exp(log(x))), :(log(exp(x))*exp(x)), :(sin(log(x))*log(x)),
-              :(exp(x)*log(x)*log(-x)), :(exp(x)*log(x)*log(x^2)))
+    # (answered since 2026-12-07: real mode's answer, checked in complex mode)
+    for f in (:(exp(log(x))), :(sin(log(x))*log(x)))
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
+    for f in (:(log(exp(x))*exp(x)), :(exp(x)*log(x)*log(-x)), :(exp(x)*log(x)*log(x^2)))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -1083,9 +1109,11 @@ end
     @test @integrate(1/(1 + sqrt(x^2 + 1)), x, domain = :complex, verify = false) isa Expr
     @test 0.0im in Risch.complex_pole_roots(ComplexF64[0, -1, 2, 0, 0, 1], ComplexF64[1])
     @test_throws Risch.RischError Risch.complex_pole_roots(ComplexF64[0, 0, 1], ComplexF64[1])
-    for f in (:(1/(sqrt(x) + sqrt(x+1))), :(1/(1 + sqrt(x^3+1))),
-              :(1/(1 + sqrt((x+1)^2))), :(1/(1 + sqrt(x^2+a))),
-              :(1/(1 + cbrt(x^2+1))))
+    # (answered since 2026-12-07: real mode's answer, checked in complex mode)
+    for f in (:(1/(sqrt(x) + sqrt(x+1))), :(1/(1 + sqrt((x+1)^2))), :(1/(1 + sqrt(x^2+a))))
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
+    for f in (:(1/(1 + sqrt(x^3+1))), :(1/(1 + cbrt(x^2+1))))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -1105,8 +1133,11 @@ end
 end
 
 @testset "complex branch-sensitive fallback gates" begin
-    for f in (:(sqrt(1 + sqrt(x^2 + 1))), :(1/(sqrt(x) + sqrt(x+1))),
-              :(log(x^2 - 1)/(x + 2)))
+    # (answered since 2026-12-07: real mode's answer, checked in complex mode)
+    for f in (:(sqrt(1 + sqrt(x^2 + 1))), :(1/(sqrt(x) + sqrt(x+1))))
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
+    for f in (:(log(x^2 - 1)/(x + 2)),)
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -1338,7 +1369,11 @@ end
         @test isapprox((G(z+h)-G(z-h))/(2h), ev(:(log(a*x+b)/(x-c)), z, a, b, c);
                        rtol = 5e-5, atol = 2e-6)
     end
-    for f in (:(log(x^2-1)/(x+2)), :(log(x)*log(-x)))
+    # (answered since 2026-12-07: real mode's answer, checked in complex mode)
+    for f in (:(log(x)*log(-x)),)
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
+    for f in (:(log(x^2-1)/(x+2)),)
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -1493,8 +1528,8 @@ end
 
 @testset "complex RootSum symbolic differentiation" begin
     for f in (:(1 / (x^3 + x + 1)),
-              :(1 / ((x^2 + a) * sqrt(x^2 + b))),
-              :(sqrt((a*x + b)^2) / (x^2 + 1)))
+              :(1 / ((x^3 + a) * sqrt(x^2 + b))),
+              :(sqrt((a*x + b)^2) / (x^3 + x + 1)))
         F = @integrate($f, x, domain = :complex)
         @test F isa Risch.ComplexIntegralWithRootSums
         @test dok(F, f, :x)
@@ -1507,8 +1542,8 @@ end
     f.args[2] = 9
     @test dok(F, :(1 / (x^3 + x + 1)), :x)
     SymEngine.@vars x a b
-    for f in (1 / (x^3 + x + 1), 1 / ((x^2 + a) * sqrt(x^2 + b)),
-              sqrt((a*x + b)^2) / (x^2 + 1))
+    for f in (1 / (x^3 + x + 1), 1 / ((x^3 + a) * sqrt(x^2 + b)),
+              sqrt((a*x + b)^2) / (x^3 + x + 1))
         F = Risch.integrate(f, x; domain = :complex)
         @test F isa Risch.ComplexIntegralWithRootSums
         @test dok(F, f, x)
@@ -1519,11 +1554,11 @@ end
 
 @testset "complex RootSum parameter renaming" begin
     originals = (:(1 / ((x^3 + a*x + b)^2)),
-                 :(1 / ((x^2 + a) * sqrt(x^2 + b))),
-                 :(sqrt((a*x + b)^2) / (x^2 + 1)))
+                 :(1 / ((x^3 + a) * sqrt(x^2 + b))),
+                 :(sqrt((a*x + b)^2) / (x^3 + x + 1)))
     renamed = (:(1 / ((x^3 + u*x + v)^2)),
-               :(1 / ((x^2 + u) * sqrt(x^2 + v))),
-               :(sqrt((u*x + v)^2) / (x^2 + 1)))
+               :(1 / ((x^3 + u) * sqrt(x^2 + v))),
+               :(sqrt((u*x + v)^2) / (x^3 + x + 1)))
     for (f, expected) in zip(originals, renamed)
         F = @integrate($f, x, domain = :complex)
         G = Risch.rename_parameters(F, :a => :u, :b => :v)
@@ -1548,8 +1583,8 @@ end
 
 @testset "complex RootSum parameter specialization" begin
     for f in (:(1 / ((x^3 + a*x + b)^2)),
-              :(1 / ((x^2 + a) * sqrt(x^2 + b))),
-              :(sqrt((a*x + b)^2) / (x^2 + 1)))
+              :(1 / ((x^3 + a) * sqrt(x^2 + b))),
+              :(sqrt((a*x + b)^2) / (x^3 + x + 1)))
         F = @integrate($f, x, domain = :complex)
         G = Risch.specialize_parameters(F, :a => 2, :b => 3)
         partial = Risch.specialize_parameters(F, :a => 2)
@@ -1564,20 +1599,20 @@ end
         @test_throws ArgumentError Risch.specialize_parameters(F, :x => 1)
         @test_throws ArgumentError Risch.specialize_parameters(F, :a => 2, :a => 3)
     end
-    F = @integrate(1 / ((x^2 + a) * sqrt(x^2 + b)), x, domain = :complex)
+    F = @integrate(1 / ((x^3 + a) * sqrt(x^2 + b)), x, domain = :complex)
     partial = Risch.specialize_parameters(F, :a => 2)
-    @test_throws ArgumentError Risch.specialize_parameters(partial, :b => 2)
+    @test_throws ArgumentError Risch.specialize_parameters(Risch.specialize_parameters(F, :a => 1), :b => -1)
     @test isapprox(Risch.specialize_parameters(partial, :b => 3)(0.4 + 0.3im),
                    Risch.specialize_parameters(F, :a => 2, :b => 3)(0.4 + 0.3im); rtol = 1e-12)
     renamed = Risch.rename_parameters(partial, :b => :c)
     @test isapprox(Risch.specialize_parameters(renamed, :c => 3)(0.4 + 0.3im),
                    F(:x => 0.4 + 0.3im, :a => 2, :b => 3); rtol = 1e-12)
     @test_throws ArgumentError Risch.specialize_parameters(F, :a => 0)
-    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 2, :b => 2)
+    @test_throws ArgumentError Risch.specialize_parameters(F, :a => 1, :b => -1)
     @test_throws ArgumentError Risch.specialize_parameters(F, :b => 0)
     P = @integrate(1 / (x^3 + a*x + b), x, domain = :complex)
     @test_throws ArgumentError Risch.specialize_parameters(P, :a => -3, :b => 2)
-    R = @integrate(sqrt((a*x + b)^2) / (x^2 + 1), x, domain = :complex)
+    R = @integrate(sqrt((a*x + b)^2) / (x^3 + x + 1), x, domain = :complex)
     @test_throws ArgumentError Risch.specialize_parameters(R, :a => 0)
 end
 
@@ -1734,56 +1769,68 @@ end
 end
 
 @testset "rational multiples of repeated-root complex radicals" begin
-    cases = (:(sqrt((x + 1)^2) / x), :(1 / (x * sqrt((x + 1)^2))),
-             :(sqrt((a*x + b)^2) / (x^2 + 1)),
-             :(1 / ((x^2 + 1) * sqrt((a*x + b)^2))),
-             :(sqrt(-(a*x + b)^2) / (x - 3)^2))
-    ev(e, z, p) = Core.eval(@__MODULE__, Expr(:let,
-        Expr(:block, :(x = $z), :(a = $(p[1])), :(b = $(p[2]))), e))
-    for f in cases
-        F = @integrate($f, x, domain = :complex)
-        @test F isa Risch.ComplexIntegralWithRootSums
-        for p in ((2.0, 1.0), (-2.0, 1.0), (2.0, -1.0), (-2.0, -1.0)),
-            z in (0.4 + 0.3im, 0.4 - 0.3im, -1.3 + 0.7im, -1.3 - 0.7im)
-            for h in (1e-6, 1e-6im)
-                value(w) = F(:x => w, :a => p[1], :b => p[2])
-                d = (value(z + h) - value(z - h)) / (2h)
-                @test isapprox(d, ev(f, z, p); rtol = 5e-5, atol = 2e-6)
+    # (the complex routes themselves: real mode answers some of these without a RootSum)
+    Risch.REAL_FIRST[] = false
+    try
+        cases = (:(sqrt((x + 1)^2) / x), :(1 / (x * sqrt((x + 1)^2))),
+                 :(sqrt((a*x + b)^2) / (x^2 + 1)),
+                 :(1 / ((x^2 + 1) * sqrt((a*x + b)^2))),
+                 :(sqrt(-(a*x + b)^2) / (x - 3)^2))
+        ev(e, z, p) = Core.eval(@__MODULE__, Expr(:let,
+            Expr(:block, :(x = $z), :(a = $(p[1])), :(b = $(p[2]))), e))
+        for f in cases
+            F = @integrate($f, x, domain = :complex)
+            @test F isa Risch.ComplexIntegralWithRootSums
+            for p in ((2.0, 1.0), (-2.0, 1.0), (2.0, -1.0), (-2.0, -1.0)),
+                z in (0.4 + 0.3im, 0.4 - 0.3im, -1.3 + 0.7im, -1.3 - 0.7im)
+                for h in (1e-6, 1e-6im)
+                    value(w) = F(:x => w, :a => p[1], :b => p[2])
+                    d = (value(z + h) - value(z - h)) / (2h)
+                    @test isapprox(d, ev(f, z, p); rtol = 5e-5, atol = 2e-6)
+                end
             end
         end
+    finally
+        Risch.REAL_FIRST[] = true
     end
 end
 
 @testset "complex quadratic pole root sums" begin
-    cases = (:(1 / ((x^2 + 2) * sqrt(x^2 + 1))),
-             :(sqrt(x^2 - 1) / (x^2 + 2)^2),
-             :(1 / ((x^3 + x + 1) * sqrt(x^2 + 2))),
-             :(1 / ((x^2 + 2) * (x - 1) * sqrt(x^2 + 1))),
-             :(1 / ((x^2 + a) * sqrt(x^2 + b))),
-             :((x + 1) * sqrt(a*x^2 + b*x + c) / (x^2 + 2)^2))
-    ev(e, z, p) = Core.eval(@__MODULE__, Expr(:let,
-        Expr(:block, :(x = $z), :(a = $(p[1])), :(b = $(p[2])), :(c = $(p[3]))), e))
-    for f in cases
-        F = @integrate($f, x, domain = :complex)
-        @test F isa Risch.ComplexIntegralWithRootSums
-        for p in ((2.0, 3.0, 1.0), (-2.0, 3.0, 1.0),
-                  (1.0, -3.0, -2.0), (-1.0, -3.0, -2.0)),
-            z in (0.4 + 0.3im, 0.4 - 0.3im, -1.3 + 0.7im, -1.3 - 0.7im)
-            for h in (1e-6, 1e-6im)
-                value(w) = F(:x => w, :a => p[1], :b => p[2], :c => p[3])
-                d = (value(z + h) - value(z - h)) / (2h)
-                @test isapprox(d, ev(f, z, p); rtol = 5e-5, atol = 2e-6)
+    # (the complex routes themselves: real mode answers some of these without a RootSum)
+    Risch.REAL_FIRST[] = false
+    try
+        cases = (:(1 / ((x^2 + 2) * sqrt(x^2 + 1))),
+                 :(sqrt(x^2 - 1) / (x^2 + 2)^2),
+                 :(1 / ((x^3 + x + 1) * sqrt(x^2 + 2))),
+                 :(1 / ((x^2 + 2) * (x - 1) * sqrt(x^2 + 1))),
+                 :(1 / ((x^2 + a) * sqrt(x^2 + b))),
+                 :((x + 1) * sqrt(a*x^2 + b*x + c) / (x^2 + 2)^2))
+        ev(e, z, p) = Core.eval(@__MODULE__, Expr(:let,
+            Expr(:block, :(x = $z), :(a = $(p[1])), :(b = $(p[2])), :(c = $(p[3]))), e))
+        for f in cases
+            F = @integrate($f, x, domain = :complex)
+            @test F isa Risch.ComplexIntegralWithRootSums
+            for p in ((2.0, 3.0, 1.0), (-2.0, 3.0, 1.0),
+                      (1.0, -3.0, -2.0), (-1.0, -3.0, -2.0)),
+                z in (0.4 + 0.3im, 0.4 - 0.3im, -1.3 + 0.7im, -1.3 - 0.7im)
+                for h in (1e-6, 1e-6im)
+                    value(w) = F(:x => w, :a => p[1], :b => p[2], :c => p[3])
+                    d = (value(z + h) - value(z - h)) / (2h)
+                    @test isapprox(d, ev(f, z, p); rtol = 5e-5, atol = 2e-6)
+                end
             end
         end
+        F = @integrate(1 / ((x^2 + 2) * sqrt(x^2 + 1)), x, domain = :complex)
+        @test F(0.4 + 0.3im) == F(:x => 0.4 + 0.3im)
+        @test_throws ArgumentError F(:x => 0.4im, :a => im)
+        @test_throws ArgumentError F(:x => 0.4im, :a => 1, :a => 2)
+        @test_throws Risch.RischError (@integrate(1 / ((x^2 + a) * sqrt(x^2 + b)),
+                                                  x, domain = :complex))(:x => 0.4im, :a => 2, :b => 2)
+        @test_throws Risch.RischError (@integrate(1 / ((x^2 + a) * sqrt(x^2 + b)),
+                                                  x, domain = :complex))(:x => 0.4im, :a => 0, :b => 2)
+    finally
+        Risch.REAL_FIRST[] = true
     end
-    F = @integrate(1 / ((x^2 + 2) * sqrt(x^2 + 1)), x, domain = :complex)
-    @test F(0.4 + 0.3im) == F(:x => 0.4 + 0.3im)
-    @test_throws ArgumentError F(:x => 0.4im, :a => im)
-    @test_throws ArgumentError F(:x => 0.4im, :a => 1, :a => 2)
-    @test_throws Risch.RischError (@integrate(1 / ((x^2 + a) * sqrt(x^2 + b)),
-                                              x, domain = :complex))(:x => 0.4im, :a => 2, :b => 2)
-    @test_throws Risch.RischError (@integrate(1 / ((x^2 + a) * sqrt(x^2 + b)),
-                                              x, domain = :complex))(:x => 0.4im, :a => 0, :b => 2)
 end
 
 @testset "complex affine rational powers" begin
@@ -1803,8 +1850,11 @@ end
     F = @integrate(sqrt(a + x - x), x, domain = :complex)
     @test isapprox((ev(F, 0.4 + 0.3im + 1e-6, 2.0, 1.0) -
                     ev(F, 0.4 + 0.3im - 1e-6, 2.0, 1.0)) / 2e-6, sqrt(2); rtol = 1e-6)
-    for f in (:(sqrt(x) * sqrt(x + 1)),
-              :(sqrt(sin(x))), :(cbrt(x)), :(x^a))
+    # (answered since 2026-12-07: real mode's answer, checked in complex mode)
+    for f in (:(sqrt(x) * sqrt(x + 1)), :(x^a))
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+    end
+    for f in (:(sqrt(sin(x))), :(cbrt(x)))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -1835,7 +1885,7 @@ end
     @test_throws ArgumentError Risch.specialize_parameters(F, :b => 0)
     G = Risch.specialize_parameters(F, :a => -2, :b => 3)
     @test dok(G, :(1/(x^3+x+1)+x*sqrt(-2+3*x)), :x)
-    @test_throws Risch.RischNotImplemented @integrate(x*sqrt(x)/(x+1), x, domain = :complex)
+    @test dok(@integrate(x*sqrt(x)/(x+1), x, domain = :complex), :(x*sqrt(x)/(x+1)), :x)
     @test_throws Risch.RischNotImplemented @integrate(x*cbrt(x), x, domain = :complex)
     @test @integrate(x*sqrt(x+1), x, domain = :complex, verify = false) isa Expr
 
@@ -1958,7 +2008,7 @@ end
             @test isapprox(actual, expected; rtol = 1e-10)
         end
     end
-    for f in (1/((x^2 + a)*sqrt(x^2 + b)), sqrt((a*x + b)^2)/(x^2 + 1),
+    for f in (1/((x^3 + a)*sqrt(x^2 + b)), sqrt((a*x + b)^2)/(x^3 + x + 1),
               1/(x^3 + x + 1))
         F = Risch.integrate(f, x; domain = :complex)
         @test F isa Risch.ComplexIntegralWithRootSums
@@ -2031,4 +2081,41 @@ end
         F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
         @test dok(F, f, :x)
     end
+end
+
+@testset "complex mode: real mode's answer first" begin
+    # (with parameters: checked at every sign pattern, with complex zeros in the branch-cut arguments)
+    f = :(1 / ((x^2 + a) * sqrt(x^2 + b)))
+    F = @integrate($f, x, domain = :complex)
+    @test F isa Expr
+    @test dok(F, f, :x)
+    @test occursin("(0 + 0im)", string(F))
+    ev(e, z, av, bv) = Core.eval(@__MODULE__, Expr(:let, Expr(:block, :(x = $z), :(a = $av), :(b = $bv)), e))
+    for (av, bv) in ((2.0, 3.0), (-2.0, 3.0), (2.0, -3.0), (-2.0, -3.0)), z in (0.4 + 0.3im, -1.3 - 0.7im)
+        h = 1e-6
+        @test isapprox((ev(F, z + h, av, bv) - ev(F, z - h, av, bv)) / (2h), ev(f, z, av, bv); rtol = 1e-4, atol = 1e-6)
+    end
+    # (off: the complex routes, with their RootSum)
+    Risch.REAL_FIRST[] = false
+    try
+        G = @integrate($f, x, domain = :complex)
+        @test G isa Risch.ComplexIntegralWithRootSums
+        @test dok(G, f, :x)
+    finally
+        Risch.REAL_FIRST[] = true
+    end
+    # (real mode's time inside complex mode is capped: past it the complex routes answer, and the call's own
+    # timeout still applies)
+    old = Risch.REAL_FIRST_TIME[]
+    Risch.REAL_FIRST_TIME[] = 0.0
+    try
+        @test dok(@integrate($f, x, domain = :complex), f, :x)
+    finally
+        Risch.REAL_FIRST_TIME[] = old
+    end
+    @test_throws Risch.TimedOut Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity,
+                                                      domain = :complex, timeout = 0.0)
+    # (an error inside real mode is no answer: the complex routes decide)
+    @test_throws Risch.RischNotImplemented Risch.risch_integrate(:(log(x - x)), :x; build = Risch.expr_build,
+                                                                 lift = identity, domain = :complex)
 end
