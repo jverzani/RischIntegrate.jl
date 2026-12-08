@@ -13,7 +13,10 @@ const COMPLEX_CHECK_POINTS = (0.37 + 0.21im, -1.13 + 0.59im, 0.83 - 1.41im, -0.4
 complex_check_fn(n::Symbol) = n in (:expinti, :Ei) ? complex_ei : n in (:sinint, :Si) ? complex_sinint :
                               n in (:cosint, :Ci) ? complex_cosint :
                               n in (:sinhint, :Shi) ? (z -> -im * complex_sinint(im * z)) :
-                              n in (:coshint, :Chi) ? (z -> complex_cosint(im * z) - im * π / 2) : nothing
+                              n in (:coshint, :Chi) ? complex_coshint : nothing
+# (Chi z = γ + log z + ∫₀ᶻ (cosh t - 1)/t dt, principal log: Ci(i z) - iπ/2 for arg z ≤ π/2, and 2πi more for
+# π/2 < arg z ≤ π, where i z crosses Ci's cut; 2026-12-08, off by 2πi there before, 6e-12 against quadrature now)
+complex_coshint(z) = complex_cosint(ComplexF64(im * z)) - im * π / 2 + (real(z) < 0 && !signbit(imag(z)) ? 2π * im : 0)
 
 # t at x = z (ComplexF64), parameters from LEAF_VALUES
 function complex_check_value(t, xk::String, z)

@@ -2222,6 +2222,17 @@ end
     z, h = 0.4 + 0.7im, 1e-6
     @test isapprox((F(z + h) - F(z - h)) / 2h, exp(z) * z ^ 2 / (1 - exp(2z)); rtol = 1e-6)
     @test occursin("polylog(3", string(F))
+    # (Chi z = γ + log z + ∫₀ᶻ (cosh t - 1)/t dt off the real axis, the left half-plane too: it was 2πi off for
+    # π/2 < arg z < π, and ∫ Chi(a + b x) sinh(a + b x) failed the scan's check)
+    γ = Base.MathConstants.eulergamma
+    for z in (0.7 + 0.5im, -1.0 + 0.5im, -1.0 - 0.5im, -0.4 + 2im, 2.0 - 1.3im)
+        n = 2000
+        quad = sum(t -> (cosh(t) - 1) / t, ((k - 1 / 2) / n * z for k in 1:n)) * z / n
+        @test isapprox(Risch.complex_coshint(z), γ + log(z) + quad; atol = 1e-6)
+    end
+    F = Risch.risch_integrate(:(Chi(a + b * x) * sinh(a + b * x)), :x; build = Risch.expr_build, lift = identity,
+                              domain = :complex)
+    @test Risch.complex_answer_ok_signs(:(Chi(a + b * x) * sinh(a + b * x)), F, "x")
     # (real mode's real parts are not taken: x/(1 + x⁴)-like answers with repolylog stay refused, and a NotElementary
     # the fallback cannot answer is still thrown)
     @test_throws Risch.NotElementary Risch.risch_integrate(:(exp(x ^ 3)), :x; build = Risch.expr_build, lift = identity,
