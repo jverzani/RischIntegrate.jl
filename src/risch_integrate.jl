@@ -79,7 +79,8 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
         # (signs and sign ignored: complex mode writes one answer for every real value of the parameters, where real
         # mode uses signs to choose a real form; SymJ passes its assumptions as a sign oracle on every call)
         # (real mode first where no branch is at stake, then the complex routes; Expr answers tidied, complex_output.jl)
-        F = complex_real_first(f, x; build = build, lift = lift, verify = verify)
+        saw_erf = Ref(false)
+        F = complex_real_first(f, x; build = build, lift = lift, verify = verify, saw_erf = saw_erf)
         # (complex constants, i, written as they are: COMPLEX_OUT lifts real mode's guard on the real-form output)
         F === nothing && (F = try
             Base.ScopedValues.with(COMPLEX_OUT => true) do
@@ -87,9 +88,10 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
             end
         catch err
             # (an integrand with i the complex routes refuse: real mode's answer, checked at every sign pattern, 2026-12-08:
-            # (a + i a tan(e + f x))^(n/2) and the like, 101 of the 2990 sample's refusals)
-            (err isa RischNotImplemented && has_imag_unit(f)) || rethrow()
-            G = complex_real_first(f, x; build = build, lift = lift, verify = verify, imag = true)
+            # (a + i a tan(e + f x))^(n/2) and the like, 101 of the 2990 sample's refusals; and real mode's answer with
+            # erf or erfi, 52 of them)
+            (err isa RischNotImplemented && (has_imag_unit(f) || saw_erf[])) || rethrow()
+            G = complex_real_first(f, x; build = build, lift = lift, verify = verify, fallback = true)
             G === nothing && rethrow()
             G
         end)
