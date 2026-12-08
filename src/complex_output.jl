@@ -36,7 +36,7 @@ has_log_of_exp(t) = safe_iscall(t) && !isempty(arguments(t)) &&
 # caller's build and lift only ever see :complex (the domain of nested calls is the outer one's)
 # (off: the complex routes only, as the tests of those routes run them)
 const REAL_FIRST = Ref(true)
-function complex_real_first(f, x; build, lift, verify::Bool)
+function complex_real_first(f, x; build, lift, verify::Bool, imag::Bool = false)
     # (parameters allowed: real mode chooses forms by their signs, erfi(√a x) for a > 0 or atan vs atanh, where complex
     # mode answers for every real value at once, so the answer is checked as a holomorphic antiderivative at several
     # sign patterns of the parameters below, and refused when one fails; 2026-12-06: real mode's answers pass that
@@ -46,9 +46,10 @@ function complex_real_first(f, x; build, lift, verify::Bool)
     # log(exp(sin(log x))), escapes the check below)
     REAL_FIRST[] || return nothing
     has_log_of_exp(f) && return nothing
-    # (nor with i: real mode integrates over ℚ(i) and takes real and imaginary parts, ½ log(1 + x²) + i atan x for
-    # 1/(x - i), where complex mode writes log(x - i))
-    has_imag_unit(f) && return nothing
+    # (nor with i, unless `imag`: real mode integrates over ℚ(i) and takes real and imaginary parts, ½ log(1 + x²) +
+    # i atan x for 1/(x - i), where complex mode writes log(x - i); with `imag`, after the complex routes refused,
+    # real mode's answer checked like the others, risch_integrate.jl)
+    has_imag_unit(f) && !imag && return nothing
     # (Expr input with the caller's own build: integrate_rewritten_expr returns an Expr answer as it is, which would
     # skip that build)
     (f isa Expr && build !== nothing && build !== expr_build) && return nothing
