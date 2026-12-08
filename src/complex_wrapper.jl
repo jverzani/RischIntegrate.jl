@@ -97,6 +97,13 @@ struct ComplexDilogTerm
     var::String
 end
 
+# a term of real mode's answer with Ei, Si, Ci, Shi, Chi, li2 or polylog (complex_real_first's fallback), evaluated as
+# the answer check evaluates it: those functions by their complex versions, complex_check_fn (2026-12-08)
+struct ComplexSpecialTerm
+    t::Any
+    var::String
+end
+
 struct ScaledComplexRootSum
     factor::Any
     rootsum::Any
@@ -237,6 +244,8 @@ complex_rootsum_terms(rs::ComplexCosintTerm) = Any[rs.c, rs.arg]
 
 complex_rootsum_terms(rs::ComplexDilogTerm) = Any[rs.c, rs.v, rs.k]
 
+complex_rootsum_terms(rs::ComplexSpecialTerm) = Any[rs.t]
+
 complex_rootsum_terms(rs::ScaledComplexRootSum) = vcat(Any[rs.factor], complex_rootsum_terms(rs.rootsum))
 
 function complex_specialized_polys(groups, values, var)
@@ -297,6 +306,8 @@ function complex_check_poles(rs::ComplexGaussianPair, values)
 end
 
 complex_check_poles(::ComplexSinintTerm, values) = nothing
+
+complex_check_poles(::ComplexSpecialTerm, values) = nothing
 
 function complex_check_poles(rs::ComplexCosintTerm, values)
     complex_specialized_zero(rs.arg, values, rs.var) &&
@@ -418,6 +429,8 @@ complex_rename_rootsum(rs::ComplexSinintTerm, rename) =
 complex_rename_rootsum(rs::ComplexCosintTerm, rename) =
     ComplexCosintTerm(rename(rs.c), rename(rs.arg), rs.var)
 
+complex_rename_rootsum(rs::ComplexSpecialTerm, rename) = ComplexSpecialTerm(rename(rs.t), rs.var)
+
 complex_rename_rootsum(rs::ComplexDilogTerm, rename) =
     ComplexDilogTerm(rename(rs.c), rename(rs.v), rename(rs.k), rs.var)
 
@@ -469,6 +482,8 @@ end
 Base.show(io::IO, rs::ComplexSinintTerm) = (show_coeff(io, rs.c); print(io, "sinint(", rs.arg, ")"))
 
 Base.show(io::IO, rs::ComplexCosintTerm) = (show_coeff(io, rs.c); print(io, "cosint(", rs.arg, ")"))
+
+Base.show(io::IO, rs::ComplexSpecialTerm) = print(io, rs.t)
 
 Base.show(io::IO, rs::ComplexDilogTerm) =
     (show_coeff(io, rs.c); print(io, "(log(", rs.v, ")*log(1-(", rs.v, ")/(", rs.k, "))+li2((", rs.v, ")/(", rs.k, ")))"))
@@ -622,6 +637,8 @@ function complex_sinint(z::ComplexF64)
     w2 = iszero(imag(w2)) ? ComplexF64(real(w2), 0.0) : w2
     ((complex_ei(w1) - log(w1)) - (complex_ei(w2) - log(w2))) / (2im)
 end
+
+complex_rootsum_value(rs::ComplexSpecialTerm, z) = complex_check_value(rs.t, rs.var, ComplexF64(z))
 
 complex_rootsum_value(rs::ComplexSinintTerm, z) =
     term_value(rs.c, rs.var, z) * complex_sinint(ComplexF64(term_value(rs.arg, rs.var, z)))

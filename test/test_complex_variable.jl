@@ -94,7 +94,10 @@ end
     for f in (:(atan(sqrt(x^2+1))), :(acsc(sqrt(x))))
         @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
     end
-    for f in (:(x*acot(exp(x))), :(exp(atan(x))*sqrt(x+2)), :(exp(atan(x))/sqrt(1+x^2)), :(asec(x)^2))
+    # (x acot(eˣ) since 2026-12-08: real mode's polylogarithm answer, as a ComplexSpecialTerm)
+    F = Risch.risch_integrate(:(x*acot(exp(x))), :x; build = Risch.expr_build, lift = identity, domain = :complex)
+    @test F isa Risch.ComplexIntegralWithRootSums && dok(F, :(x*acot(exp(x))), :x)
+    for f in (:(exp(atan(x))*sqrt(x+2)), :(exp(atan(x))/sqrt(1+x^2)), :(asec(x)^2))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -150,7 +153,10 @@ end
     for f in (:(atan(x-x)),)
         @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
     end
-    for f in (:(atan(x)^4), :(atan(x)*asin(x)), :(1/atan(x)), :(exp(atan(x))))
+    # (atan(x) asin(x) since 2026-12-08: real mode's answer with polylogarithms, as a ComplexSpecialTerm)
+    @test dok(Risch.risch_integrate(:(atan(x)*asin(x)), :x; build = Risch.expr_build, lift = identity,
+                                    domain = :complex), :(atan(x)*asin(x)), :x)
+    for f in (:(atan(x)^4), :(1/atan(x)), :(exp(atan(x))))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -313,7 +319,10 @@ end
     for f in (:(a^sqrt(x)),)
         @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
     end
-    for f in (:(sin(sqrt(x^2+1))), :(sin(sqrt(x))*sqrt(x+1)), :(sin(cbrt(x))), :(sin(sqrt(x))*log(x)))
+    # (sin(√x) log x since 2026-12-08: real mode's answer with Si, as a ComplexSpecialTerm)
+    @test dok(Risch.risch_integrate(:(sin(sqrt(x))*log(x)), :x; build = Risch.expr_build, lift = identity,
+                                    domain = :complex), :(sin(sqrt(x))*log(x)), :x)
+    for f in (:(sin(sqrt(x^2+1))), :(sin(sqrt(x))*sqrt(x+1)), :(sin(cbrt(x))))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -1208,10 +1217,12 @@ end
                            rtol = 5e-5, atol = 2e-6)
         end
     end
-    for f in (:(exp(x^3)), :(exp(x^2)*sin(x)),
-              :(exp(x^2+x)*exp(x^2-x)))
-        @test_throws Risch.NotElementary Risch.risch_integrate(f, :x;
-            build = Risch.expr_build, lift = identity, domain = :complex)
+    @test_throws Risch.NotElementary Risch.risch_integrate(:(exp(x^3)), :x;
+        build = Risch.expr_build, lift = identity, domain = :complex)
+    # (since 2026-12-08: real mode's erfi answers after the complex routes' NotElementary)
+    for f in (:(exp(x^2)*sin(x)), :(exp(x^2+x)*exp(x^2-x)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test occursin("erfi", string(F)) && dok(F, f, :x)
     end
     for f in (:(exp(x^2)*log(x)),)
         @test_throws Risch.NotElementary Risch.risch_integrate(f, :x;
@@ -2194,4 +2205,25 @@ end
         F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
         @test Risch.complex_answer_ok_signs(f, F, "x")
     end
+end
+
+@testset "complex mode: real mode's answers with Ei, Si, Ci, Shi, Chi, li2, polylog" begin
+    # (after the complex routes refuse or prove the integral not elementary: real mode's answer, checked at every sign
+    # pattern, as one ComplexSpecialTerm that evaluates those functions by their complex versions)
+    for f in (:(x / (a + b * cos(x) ^ 2)), :((c + d * x) ^ 2 * sec(a + b * x) ^ 2), :((e + f * x) * (a + b * sin(c + d / x))),
+              :(log(x) * sinh(a + b * x)), :(cosh(a + b / x ^ 2) / x), :((exp(x) * x ^ 2) / (1 - exp(2x))))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test F isa Risch.ComplexIntegralWithRootSums
+        @test any(rs -> rs isa Risch.ComplexSpecialTerm, F.rootsums)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+    F = Risch.risch_integrate(:((exp(x) * x ^ 2) / (1 - exp(2x))), :x; build = Risch.expr_build, lift = identity,
+                              domain = :complex)
+    z, h = 0.4 + 0.7im, 1e-6
+    @test isapprox((F(z + h) - F(z - h)) / 2h, exp(z) * z ^ 2 / (1 - exp(2z)); rtol = 1e-6)
+    @test occursin("polylog(3", string(F))
+    # (real mode's real parts are not taken: x/(1 + x⁴)-like answers with repolylog stay refused, and a NotElementary
+    # the fallback cannot answer is still thrown)
+    @test_throws Risch.NotElementary Risch.risch_integrate(:(exp(x ^ 3)), :x; build = Risch.expr_build, lift = identity,
+                                                           domain = :complex)
 end

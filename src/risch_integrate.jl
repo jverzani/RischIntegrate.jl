@@ -79,23 +79,27 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
         # (signs and sign ignored: complex mode writes one answer for every real value of the parameters, where real
         # mode uses signs to choose a real form; SymJ passes its assumptions as a sign oracle on every call)
         # (real mode first where no branch is at stake, then the complex routes; Expr answers tidied, complex_output.jl)
-        saw_erf = Ref(false)
-        F = complex_real_first(f, x; build = build, lift = lift, verify = verify, saw_erf = saw_erf)
+        saw_special = Ref(false)
+        F = complex_real_first(f, x; build = build, lift = lift, verify = verify, saw_special = saw_special)
         # (complex constants, i, written as they are: COMPLEX_OUT lifts real mode's guard on the real-form output)
         F === nothing && (F = try
             Base.ScopedValues.with(COMPLEX_OUT => true) do
                 integrate_complex_variable(f, x; build = build, lift = lift, verify = verify)
             end
         catch err
-            err isa RischNotImplemented || rethrow()
+            # (NotElementary too where real mode answered with Ei, Si, Ci, li2 or polylog, as real mode answers then)
+            (err isa RischNotImplemented || (err isa NotElementary && saw_special[])) || rethrow()
             # (an integrand with i the complex routes refuse: real mode's answer, checked at every sign pattern, 2026-12-08:
             # (a + i a tan(e + f x))^(n/2) and the like, 101 of the 2990 sample's refusals; and real mode's answer with
-            # erf or erfi, 52 of them)
-            G = (has_imag_unit(f) || saw_erf[]) ?
+            # erf or erfi, 52 of them; Ei, Si, Ci, li2 and polylog, 114)
+            G = (has_imag_unit(f) || saw_special[]) ?
                 complex_real_first(f, x; build = build, lift = lift, verify = verify, fallback = true) : nothing
+            # (Ei, Si, Ci, li2, polylog in it: one term that evaluates them by their complex versions)
+            (G !== nothing && !(G isa ComplexIntegralWithRootSums) && has_op_in(G, REAL_FIRST_NONELEM)) &&
+                (G = ComplexIntegralWithRootSums(0, Any[ComplexSpecialTerm(G, string(x))], string(x), f))
             # (exp(c atanh u), exp(c acoth u), exp(c i atan u) and exp(c log u) as products of principal powers, exact for
             # every complex u, and that integrand in complex mode; 2026-12-08, Rubi 7.3.6 and 7.4.3)
-            if G === nothing && (gr = rewrite_exp_logs(f, x, build, lift; complex = true)) !== nothing
+            if G === nothing && err isa RischNotImplemented && (gr = rewrite_exp_logs(f, x, build, lift; complex = true)) !== nothing
                 G = try
                     risch_integrate(gr[1], x; build = build, lift = lift, verify = verify, domain = :complex)
                 catch err2

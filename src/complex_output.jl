@@ -37,7 +37,7 @@ has_log_of_exp(t) = safe_iscall(t) && !isempty(arguments(t)) &&
 # (off: the complex routes only, as the tests of those routes run them)
 const REAL_FIRST = Ref(true)
 function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = false,
-                            saw_erf::Union{Nothing,Base.RefValue{Bool}} = nothing)
+                            saw_special::Union{Nothing,Base.RefValue{Bool}} = nothing)
     # (parameters allowed: real mode chooses forms by their signs, erfi(√a x) for a > 0 or atan vs atanh, where complex
     # mode answers for every real value at once, so the answer is checked as a holomorphic antiderivative at several
     # sign patterns of the parameters below, and refused when one fails; 2026-12-06: real mode's answers pass that
@@ -68,11 +68,12 @@ function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = fa
         # (an elementary answer only: Ei, Si, Ci, polylogarithms and the real forms of real mode have no complex
         # methods, and the complex routes return those as objects that evaluate them; Gaussians go there too)
         F isa IntegralWithRootSums && return nothing
-        # (erf and erfi with `fallback` only, after the complex routes refused, which write erfi throughout; the first
-        # pass notes in saw_erf that an answer had them, so that the fallback runs real mode again only then)
+        # (erf and erfi, Ei, Si, Ci, li2 and polylog with `fallback` only, after the complex routes refused, which write
+        # erfi throughout and return the others as terms of their own; the first pass notes in saw_special that an answer
+        # had them, so that the fallback runs real mode again only then)
         if !real_first_output(F)
-            real_first_output(F, REAL_FIRST_ERF) || return nothing
-            saw_erf === nothing || (saw_erf[] = true)
+            real_first_output(F, REAL_FIRST_SPECIAL) || return nothing
+            saw_special === nothing || (saw_special[] = true)
             fallback || return nothing
         end
         # (a holomorphic antiderivative for every real value of the parameters: at each sign pattern)
@@ -131,6 +132,11 @@ const REAL_FIRST_OUT = (:+, :-, :*, :/, :^, :exp, :log, :sqrt, :sin, :cos, :tan,
                         # 2990 sample's real answers refused for them alone)
                         :acot, :asec, :acsc, :acoth, :asech, :acsch)
 const REAL_FIRST_ERF = (:erf, :erfi)
+# (the functions of real mode's answers the fallback takes: erf and erfi, which Julia evaluates at complex arguments, and
+# those the answer check evaluates by complex versions, complex_check_fn, the answer then a ComplexSpecialTerm;
+# 2026-12-08: 114 of the 2990 sample's 159 refusals for them; not real mode's real parts, repolylog, impolylog, clausen)
+const REAL_FIRST_NONELEM = (:expinti, :sinint, :cosint, :sinhint, :coshint, :Ei, :Si, :Ci, :Shi, :Chi, :li2, :polylog)
+const REAL_FIRST_SPECIAL = (REAL_FIRST_ERF..., REAL_FIRST_NONELEM...)
 real_first_output(t, extra = ()) = !(safe_iscall(t) && !isempty(arguments(t))) ||
     ((opname(operation(t)) in REAL_FIRST_OUT || opname(operation(t)) in extra) &&
      all(a -> real_first_output(a, extra), arguments(t)))

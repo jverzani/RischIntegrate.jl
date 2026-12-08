@@ -9,10 +9,11 @@ const COMPLEX_CHECK_POINTS = (0.37 + 0.21im, -1.13 + 0.59im, 0.83 - 1.41im, -0.4
                               0.09 + 2.3im, -2.2 - 0.3im, 0.6 + 0.8im)
 
 # special functions whose Julia methods are real-only or have another branch: their complex versions
-complex_check_fn(n::Symbol) = n === :expinti ? complex_ei : n === :sinint ? complex_sinint :
-                              n === :cosint ? complex_cosint :
-                              n === :sinhint ? (z -> -im * complex_sinint(im * z)) :
-                              n === :coshint ? (z -> complex_cosint(im * z) - im * π / 2) : nothing
+# (Ei, Si, Ci, Shi, Chi: real mode's names for them in some answers)
+complex_check_fn(n::Symbol) = n in (:expinti, :Ei) ? complex_ei : n in (:sinint, :Si) ? complex_sinint :
+                              n in (:cosint, :Ci) ? complex_cosint :
+                              n in (:sinhint, :Shi) ? (z -> -im * complex_sinint(im * z)) :
+                              n in (:coshint, :Chi) ? (z -> complex_cosint(im * z) - im * π / 2) : nothing
 
 # t at x = z (ComplexF64), parameters from LEAF_VALUES
 function complex_check_value(t, xk::String, z)
