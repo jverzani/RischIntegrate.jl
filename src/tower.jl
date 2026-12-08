@@ -52,7 +52,7 @@ crational(c) = throw(RischNotImplemented(
 
 # the rational integer value of a constant, or nothing
 function cinteger(c)
-    q = crational(c)
+    q = crational(c)::Union{Nothing,Q}                  # (asserted: crational recurses; see leaf_rational)
     (q !== nothing && isone(denominator(q))) ? q : nothing
 end
 
@@ -127,14 +127,19 @@ end
 # --- ℚ-linear dependence between field elements -------------------------------
 plcm(a::P, b::P) where {P<:UPoly} = quo(a * b, gcd(a, b))
 
+# (cflat_all and flat recurse, so inference gave up on them: their results are asserted, Vector{Vector{Q}}. Untyped,
+# every caller's denominator(ρ) of a solution was a dynamic call, which a package defining denominator for its own
+# numbers invalidates: SymEngine's invalidated 30000 method instances, a first SymEngine call of 20 minutes)
+cflat_all(::Type{C}, cs) where {C} = cflat_all_any(C, cs)::Vector{Vector{Q}}
+flat(T::Tower, i::Int, elems) = flat_any(T, i, elems)::Vector{Vector{Q}}
 # coordinates of constants over ℚ (aligned across the list): ℚ itself is one coordinate
-cflat_all(::Type{Q}, cs) = [Q[c] for c in cs]
-cflat_all(::Type{T}, cs) where {T} = throw(RischNotImplemented(
+cflat_all_any(::Type{Q}, cs) = [Q[c] for c in cs]
+cflat_all_any(::Type{T}, cs) where {T} = throw(RischNotImplemented(
     "coordinates over ℚ of constants of type $T are not implemented"))
 
 # coordinate vectors over ℚ of elements of the field K_i (level i): linear relations among the
 # elements correspond exactly to linear relations among the vectors
-function flat(T::Tower{C}, i::Int, elems) where {C}
+function flat_any(T::Tower{C}, i::Int, elems) where {C}
     L = reduce(plcm, [e.den for e in elems]; init = one(typeof(first(elems).den)))
     nums = [e.num * quo(L, e.den) for e in elems]
     m = maximum(length(n.c) for n in nums)

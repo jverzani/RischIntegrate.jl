@@ -12,7 +12,7 @@ Base.show(io::IO, x::QSB{d}) where {d} = print(io, x.a, " + ", x.b, "√", d)
 
 cfromQ(::Type{QSB{d,B}}, q::Q) where {d,B} = QSB{d,B}(cfromQ(B, q), zero(B))
 crational(c::QSB) = iszero(c.b) ? crational(c.a) : nothing
-function cflat_all(::Type{QSB{d,B}}, cs) where {d,B}
+function cflat_all_any(::Type{QSB{d,B}}, cs) where {d,B}
     A = cflat_all(B, B[c.a for c in cs])
     Bv = cflat_all(B, B[c.b for c in cs])
     [vcat(A[j], Bv[j]) for j in eachindex(cs)]
@@ -61,7 +61,7 @@ Base.:^(a::QI, n::Integer) = field_pow(a, n)
 Base.show(io::IO, a::QI) = print(io, a.re, " + ", a.im, "i")
 cfromQ(::Type{QI}, q::Q) = QI(q, Q(0))
 crational(c::QI) = iszero(c.im) ? c.re : nothing
-cflat_all(::Type{QI}, cs) = [Q[c.re, c.im] for c in cs]
+cflat_all_any(::Type{QI}, cs) = [Q[c.re, c.im] for c in cs]
 
 # square root in ℚ(i), or nothing:  (u + vi)² = p + qi  ⟺  u² - v² = p, 2uv = q
 function qi_sqrt(a::QI)
@@ -198,7 +198,7 @@ end
 
 # ℚ-coordinates, aligned across the list: multiply by the common denominator L (a ℚ-linear
 # relation survives multiplication by L ≠ 0), then flatten the coefficients of the numerators.
-function cflat_all(::Type{Frac{UPoly{B}}}, cs) where {B}
+function cflat_all_any(::Type{Frac{UPoly{B}}}, cs) where {B}
     isempty(cs) && return Vector{Q}[]
     P = UPoly{B}
     L = reduce(plcm, [c.den for c in cs]; init = one(P))
