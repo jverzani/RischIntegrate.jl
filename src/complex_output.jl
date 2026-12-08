@@ -107,7 +107,11 @@ end
 # (and ₂F₁, which Julia evaluates at complex arguments; not Ei, Si, Ci, the polylogarithms' real parts, nor erf and
 # erfi: real mode chooses between them by the sign of a parameter, complex mode writes erfi throughout)
 const REAL_FIRST_OUT = (:+, :-, :*, :/, :^, :exp, :log, :sqrt, :sin, :cos, :tan, :cot, :sec, :csc, :sinh, :cosh,
-                        :tanh, :coth, :sech, :csch, :atan, :asin, :acos, :asinh, :acosh, :atanh, :_₂F₁)
+                        :tanh, :coth, :sech, :csch, :atan, :asin, :acos, :asinh, :acosh, :atanh, :_₂F₁,
+                        # (the reciprocal inverse functions too, which Julia evaluates at complex arguments as the
+                        # inverse functions of 1/z: asec(z) = acos(1/z), acoth(z) = atanh(1/z); 2026-12-08, 26 of the
+                        # 2990 sample's real answers refused for them alone)
+                        :acot, :asec, :acsc, :acoth, :asech, :acsch)
 real_first_output(t) = !(safe_iscall(t) && !isempty(arguments(t))) ||
     (opname(operation(t)) in REAL_FIRST_OUT && all(real_first_output, arguments(t)))
 
