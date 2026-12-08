@@ -790,12 +790,19 @@ function numeric_antiderivative(f, G, xk::String; pz::Bool = false)
         if abs(dG - fv) > 1e-4 * max(1.0, abs(fv))
             # a high frequency (e^(-40000 i x z), SymPy #21741: the error h²ω²/6 of the difference is 2·10⁻⁴):
             # Richardson's (4 D(h/2) - D(h))/3, error O(h⁴ω⁴)
-            dR = try
-                (4 * (ev(G, x0 + h / 2) - ev(G, x0 - h / 2)) / h - dG) / 3
+            dh2 = try
+                (ev(G, x0 + h / 2) - ev(G, x0 - h / 2)) / h
             catch
                 return false
             end
-            abs(dR - fv) <= 1e-4 * max(1.0, abs(fv)) || return false
+            dR = (4 * dh2 - dG) / 3
+            if abs(dR - fv) > 1e-4 * max(1.0, abs(fv))
+                # (the differences at h and h/2 disagree with each other: a point near a pole of G, where they lose
+                # their digits to cancellation, not a wrong G; casbench F 295, sec(c + d x)⁵ (a + i a tan(c + d x)) near
+                # cos(c + d x) = 0: skipped. A wrong G has differences that agree, and differ from f)
+                abs(dh2 - dG) > 1e-5 * max(1.0, abs(fv)) && continue
+                return false
+            end
         end
         (found += 1) == 2 && return true
     end
