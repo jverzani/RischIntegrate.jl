@@ -268,6 +268,13 @@ Other symbols are parameters with generic real values. The default remains `doma
 Every answer is checked numerically before it is returned (with `verify = true`, the default): `F′ = f` at points off
 the real axis, with the derivative taken in two directions, so that a point on a branch cut of `F` is not used.
 
+For an integrand without `im`, real mode's answer is tried first. It is used when it is elementary (no RootSum,
+exponential integral or dilogarithm) and passes that check at points near and far from the real axis, with the
+parameters at every sign pattern (all positive, all negative, alternating). Branch-cut arguments with a parameter get
+a complex zero, `sqrt(a + (0 + 0im))`, so the answer evaluates for negative `a` too. Otherwise, or after 20 seconds
+of real mode, the complex routes below take over. They always answer Gaussians (real mode's `erf` or `erfi`, chosen by
+a parameter's sign, is not used) and integrands with `log(exp(u))`.
+
 | Integrand | Support | Answer |
 |---|---|---|
 | Rational functions, real parameters, with or without `im` (`1/(x - a*im)`) | yes | logarithms (and `atan` without `im`); a RootSum object for algebraic poles |
@@ -292,8 +299,9 @@ RootSum object. An unsupported input raises `RischNotImplemented`. Parameter val
 denominator, a slope, a leading coefficient or a discriminant vanish, or make poles coincide, are exceptional:
 specialize the integrand and integrate again.
 
-**Branches.** Written powers and logarithms are kept as written (`log(exp(u))` keeps its locally constant correction
-`x (log(exp(u)) - u)`), and logarithms are identified only when their arguments are equal. Answers use principal
+**Branches.** The complex routes keep written powers and logarithms as written (`log(exp(u))` keeps its locally
+constant correction `x (log(exp(u)) - u)`), and identify logarithms only when their arguments are equal. An answer
+from real mode may rewrite them (`exp(log(x))/x` gives `x`); it is used only when it passes the check above. Answers use principal
 branches and may jump by constants across their cuts.
 
 **The RootSum object.** When an answer needs a sum over the roots of a polynomial, or an exponential, sine or cosine

@@ -24,8 +24,9 @@ function complex_check_value(t, xk::String, z)
     term_value(t, xk, z)
 end
 
-# the parameters of f (leaves other than x and constants), each at a generic real value
-function complex_check_params(f, xk::String)
+# the parameters of f (leaves other than x and constants), each at a generic real value (times the sign signs[k] of
+# the k-th parameter, when given)
+function complex_check_params(f, xk::String; signs = nothing)
     names = String[]
     function walk(t)
         if safe_iscall(t) && !isempty(arguments(t))
@@ -38,16 +39,17 @@ function complex_check_params(f, xk::String)
     end
     walk(f)
     sort!(names)
-    Dict{String,ComplexF64}(n => ComplexF64(0.7 + 0.37k) for (k, n) in enumerate(names))
+    Dict{String,ComplexF64}(n => ComplexF64((signs === nothing ? 1 : signs[mod1(k, length(signs))]) * (0.7 + 0.37k))
+                            for (k, n) in enumerate(names))
 end
 
 # true when F′ = f at two usable points or more (see the header)
-function complex_answer_ok(f, F, xk::String)
-    pv = complex_check_params(f, xk)
+function complex_answer_ok(f, F, xk::String; signs = nothing, points = COMPLEX_CHECK_POINTS)
+    pv = complex_check_params(f, xk; signs = signs)
     Base.ScopedValues.with(LEAF_VALUES => pv) do
         val(z) = F isa ComplexIntegralWithRootSums ? F(z) : complex_check_value(F, xk, z)
         good = 0
-        for z in COMPLEX_CHECK_POINTS
+        for z in points
             r = try
                 fv = complex_check_value(f, xk, z)
                 d1 = (val(z + 1e-5) - val(z - 1e-5)) / 2e-5
@@ -65,4 +67,18 @@ function complex_answer_ok(f, F, xk::String)
         end
         good >= 2
     end
+end
+
+# F′ = f with the parameters at each sign pattern: all positive, all negative, alternating either way (a real-mode
+# answer chosen for one sign, √(-a) or atanh where a > 0 needs atan, fails at another)
+# Also at points far from the real axis: real mode's identities hold near it only, log(exp(a x)) = a x while
+# |Im(a x)| < π, ((1 - x)²)^(1/5) = (1 - x)^(2/5) while Re(1 - x) > 0 (a correct antiderivative passes anywhere it is
+# analytic, so the points only refuse wrong ones; test "complex written powers and exponential compositions")
+const SIGN_PATTERNS = ([1], [-1], [1, -1], [-1, 1])
+const FAR_CHECK_POINTS = (COMPLEX_CHECK_POINTS..., 0.8 + 3.1im, 0.7 - 3.3im, 2.3 + 0.6im, 2.6 - 1.1im, -2.5 + 1.7im,
+                          -2.1 - 2.6im, -0.6 - 3.4im, 3.4 + 2.2im)
+function complex_answer_ok_signs(f, F, xk::String)
+    np = length(complex_check_params(f, xk))
+    pats = np == 0 ? SIGN_PATTERNS[1:1] : np == 1 ? SIGN_PATTERNS[1:2] : SIGN_PATTERNS
+    all(s -> complex_answer_ok(f, F, xk; signs = s, points = FAR_CHECK_POINTS), pats)
 end
