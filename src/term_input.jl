@@ -8,7 +8,11 @@ safe_iscall(t) = try iscall(t) === true catch; false end
 #    function-like object): evaluated with `t()`, which fails for variables;
 #  * `Basic` numbers (SymEngine) and anything else numeric: read from the exact
 #    printed form.
-function leaf_rational(t)
+# (::Union{Nothing,Q}, asserted: the function recurses, so inference gave up on it, and every caller's denominator(e)
+# was a dynamic call, which a package defining denominator for its own numbers invalidates; SymEngine's invalidated
+# 30000 method instances, a first SymEngine call of 20 minutes)
+leaf_rational(t) = leaf_rational_any(t)::Union{Nothing,Q}
+function leaf_rational_any(t)
     t isa Integer && return Q(t)
     t isa Rational && return Q(t)
     t isa AbstractFloat && return isfinite(t) ? rationalize(BigInt, t) : nothing

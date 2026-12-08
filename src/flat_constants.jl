@@ -270,7 +270,7 @@ end
 
 # ℚ-coordinates of the cs, aligned across the list (as cflat_all of the nested types): all at the highest level L
 # of the list, times the lcm of the denominators in t_L, the numerators' coefficients one level down
-function cflat_all(::Type{CF{B}}, cs) where {B}
+function cflat_all_any(::Type{CF{B}}, cs) where {B}
     isempty(cs) && return Vector{Q}[]
     L = maximum((c.lev for c in cs); init = 0)
     L == 0 && return cflat_all(B, B[c.val for c in cs])

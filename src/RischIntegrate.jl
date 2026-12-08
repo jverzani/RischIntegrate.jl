@@ -6,6 +6,11 @@ $(replace(read(joinpath(@__DIR__, "..", "README.md"), String), "```julia" => "``
 """
 module RischIntegrate
 
+# (inference does not explore an abstract call with more than one matching method: SymEngine's methods for all of
+# its numbers (denominator, promote_rule) made the first call with SymEngine terms infer for 20 minutes, and
+# invalidated 47000 compiled method instances, 6000 with this; calls on concrete types are unaffected)
+Base.Experimental.@max_methods 1
+
 # Write your package code here.
 using TermInterface: iscall, operation, arguments, maketerm
 using SpecialFunctions: expinti, expint, sinint, cosint, erf, erfi
