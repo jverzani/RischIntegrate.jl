@@ -4845,6 +4845,13 @@ end
             @test isapprox((ev(F, x0 + h) - ev(F, x0 - h)) / 2h, ev(g, x0); rtol = 1e-12)
         end
     end
+    # (g √a as N/a^(k - 1/2), the power of the radicand written once, not (c + d x²)⁴ expanded beside √(c + d x²): by
+    # parts, ∫ atan(a x)/(c + d x²)^(9/2) took 31 s through step US's fallbacks; u = x² for the remainder, a x R(x²)/…)
+    F = Risch.risch_integrate(:((c + d * x ^ 2) ^ (-9 / 2)), :x; build = build, lift = identity)
+    @test !occursin("sqrt", string(F)) && length(string(F)) < 200
+    t = @elapsed F = Risch.risch_integrate(:(atan(a * x) / (c + d * x ^ 2) ^ (9 / 2)), :x; build = build, lift = identity)
+    @test t < 20
+    @test length(string(F)) < 2000
 end
 
 # step LF: ∫ of the coefficient of θⁿ with c log w, log w already a level below θ, is in the field, not a new
