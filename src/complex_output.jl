@@ -36,7 +36,8 @@ has_log_of_exp(t) = safe_iscall(t) && !isempty(arguments(t)) &&
 # caller's build and lift only ever see :complex (the domain of nested calls is the outer one's)
 # (off: the complex routes only, as the tests of those routes run them)
 const REAL_FIRST = Ref(true)
-function complex_real_first(f, x; build, lift, verify::Bool, imag::Bool = false)
+function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = false,
+                            saw_erf::Union{Nothing,Base.RefValue{Bool}} = nothing)
     # (parameters allowed: real mode chooses forms by their signs, erfi(√a x) for a > 0 or atan vs atanh, where complex
     # mode answers for every real value at once, so the answer is checked as a holomorphic antiderivative at several
     # sign patterns of the parameters below, and refused when one fails; 2026-12-06: real mode's answers pass that
@@ -46,10 +47,10 @@ function complex_real_first(f, x; build, lift, verify::Bool, imag::Bool = false)
     # log(exp(sin(log x))), escapes the check below)
     REAL_FIRST[] || return nothing
     has_log_of_exp(f) && return nothing
-    # (nor with i, unless `imag`: real mode integrates over ℚ(i) and takes real and imaginary parts, ½ log(1 + x²) +
-    # i atan x for 1/(x - i), where complex mode writes log(x - i); with `imag`, after the complex routes refused,
+    # (nor with i, unless `fallback`: real mode integrates over ℚ(i) and takes real and imaginary parts, ½ log(1 + x²) +
+    # i atan x for 1/(x - i), where complex mode writes log(x - i); with `fallback`, after the complex routes refused,
     # real mode's answer checked like the others, risch_integrate.jl)
-    has_imag_unit(f) && !imag && return nothing
+    has_imag_unit(f) && !fallback && return nothing
     # (Expr input with the caller's own build: integrate_rewritten_expr returns an Expr answer as it is, which would
     # skip that build)
     (f isa Expr && build !== nothing && build !== expr_build) && return nothing
@@ -62,7 +63,14 @@ function complex_real_first(f, x; build, lift, verify::Bool, imag::Bool = false)
         F === nothing && return nothing
         # (an elementary answer only: Ei, Si, Ci, polylogarithms and the real forms of real mode have no complex
         # methods, and the complex routes return those as objects that evaluate them; Gaussians go there too)
-        (F isa IntegralWithRootSums || !real_first_output(F)) && return nothing
+        F isa IntegralWithRootSums && return nothing
+        # (erf and erfi with `fallback` only, after the complex routes refused, which write erfi throughout; the first
+        # pass notes in saw_erf that an answer had them, so that the fallback runs real mode again only then)
+        if !real_first_output(F)
+            real_first_output(F, REAL_FIRST_ERF) || return nothing
+            saw_erf === nothing || (saw_erf[] = true)
+            fallback || return nothing
+        end
         # (a holomorphic antiderivative for every real value of the parameters: at each sign pattern)
         complex_answer_ok_signs(fe, F, string(xs)) || return nothing
         # (a complex zero in each branch-cut argument with a parameter, as the complex routes write it: √(a + 0im)
@@ -108,16 +116,19 @@ function real_first_timed(g)
 end
 # (elementary only: the complex routes write Gaussians with erfi throughout, and their answer object evaluates the
 # pair of sin(x²) without the cancellation of two erf terms near 0)
-# (and ₂F₁, which Julia evaluates at complex arguments; not Ei, Si, Ci, the polylogarithms' real parts, nor erf and
-# erfi: real mode chooses between them by the sign of a parameter, complex mode writes erfi throughout)
+# (and ₂F₁, which Julia evaluates at complex arguments; not Ei, Si, Ci, the polylogarithms' real parts; erf and
+# erfi, REAL_FIRST_ERF, only after the complex routes refused: real mode chooses between them by the sign of a
+# parameter, complex mode writes erfi throughout, and the check at each sign pattern decides; 2026-12-08)
 const REAL_FIRST_OUT = (:+, :-, :*, :/, :^, :exp, :log, :sqrt, :sin, :cos, :tan, :cot, :sec, :csc, :sinh, :cosh,
                         :tanh, :coth, :sech, :csch, :atan, :asin, :acos, :asinh, :acosh, :atanh, :_₂F₁,
                         # (the reciprocal inverse functions too, which Julia evaluates at complex arguments as the
                         # inverse functions of 1/z: asec(z) = acos(1/z), acoth(z) = atanh(1/z); 2026-12-08, 26 of the
                         # 2990 sample's real answers refused for them alone)
                         :acot, :asec, :acsc, :acoth, :asech, :acsch)
-real_first_output(t) = !(safe_iscall(t) && !isempty(arguments(t))) ||
-    (opname(operation(t)) in REAL_FIRST_OUT && all(real_first_output, arguments(t)))
+const REAL_FIRST_ERF = (:erf, :erfi)
+real_first_output(t, extra = ()) = !(safe_iscall(t) && !isempty(arguments(t))) ||
+    ((opname(operation(t)) in REAL_FIRST_OUT || opname(operation(t)) in extra) &&
+     all(a -> real_first_output(a, extra), arguments(t)))
 
 iszero_lit(t) = t isa Number && iszero(t)
 isone_lit(t) = t isa Number && isone(t)

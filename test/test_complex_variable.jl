@@ -2152,3 +2152,17 @@ end
     @test startswith(string(Risch.risch_integrate(:(1 / (x - im)), :x; build = Risch.expr_build, lift = identity,
                                                   domain = :complex)), "log(")
 end
+
+@testset "complex mode: real mode's answer with erf or erfi after the complex routes refuse" begin
+    # (the complex routes write erfi throughout and go first; when they refuse, real mode's answer with erf or erfi,
+    # checked at every sign pattern; 49 of the 2990 sample's 52 refusals for erf and erfi alone)
+    for f in (:(f ^ (a + b * x + c * x ^ 2) * x ^ 2), :(x / acosh(a * x) ^ (3 / 2)), :((a + b * asinh(c * x)) ^ (3 / 2)),
+              :(log(c * (d + e * x)) ^ (1 / 2)), :(erf(a + x)), :(sqrt(atan(a * x)) / (c + a ^ 2 * c * x ^ 2) ^ 2))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test occursin("erf", string(F))
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+    # (a Gaussian the complex routes answer keeps their erfi form)
+    F = Risch.risch_integrate(:(exp(-a * x ^ 2)), :x; build = Risch.expr_build, lift = identity, domain = :complex)
+    @test occursin("erfi", string(F)) && !occursin("erf(", string(F))
+end
