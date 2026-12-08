@@ -15,15 +15,11 @@ complex_check_fn(n::Symbol) = n === :expinti ? complex_ei : n === :sinint ? comp
                               n === :coshint ? (z -> complex_cosint(im * z) - im * π / 2) : nothing
 
 # t at x = z (ComplexF64), parameters from LEAF_VALUES
-# (each value with +0.0 for a zero imaginary part: -(1.44 + 0im) is -1.44 - 0.0im in Julia, below the cut, where
-# (-b)^(2/3) and √(-b) take the conjugate of the principal value that an answer's (-b + 0im) has; 2026-12-08, real
-# mode's ∫ (8C + (-b)^(2/3) C x²)/(b x³ - 8) refused after its (0 + 0im) was added)
-plus_zero(v::ComplexF64) = ComplexF64(real(v), imag(v) + 0.0)
 function complex_check_value(t, xk::String, z)
     if safe_iscall(t) && !isempty(arguments(t))
         vs = ComplexF64[complex_check_value(s, xk, z) for s in arguments(t)]
         g = complex_check_fn(opname(operation(t)))
-        return plus_zero(ComplexF64(g === nothing ? op_function(t)(vs...) : g(vs...)))
+        return ComplexF64(g === nothing ? op_function(t)(vs...) : g(vs...))
     end
     term_value(t, xk, z)
 end

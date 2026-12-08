@@ -2130,11 +2130,8 @@ end
         @test F isa Expr
         @test Risch.complex_answer_ok_signs(f, F, "x")
     end
-    # (a parameter's negation in the check is -b + 0im, on the principal side of the cut as the answer's (-b + 0im):
-    # Julia's -(1.44 + 0im) is -1.44 - 0.0im, where (-b)^(2/3) is the conjugate root and the answer was refused)
-    Base.ScopedValues.with(Risch.LEAF_VALUES => Dict("b" => ComplexF64(1.44))) do
-        @test Risch.complex_check_value(:((-b) ^ (2 // 3)), "x", 0.3 + 0im) ≈ cis(2π / 3) * 1.44 ^ (2 / 3)
-    end
+    # (the answer without complex zeros where they break the check: Julia's -(b + 0im) is -b - 0.0im, below the cut,
+    # where the integrand's (-b)^(2/3) is the conjugate of the answer's (-b + 0im)^(2/3))
     for f in (:((8C + (-b) ^ (2 / 3) * C * x ^ 2) / (-8 + b * x ^ 3)),
               :((-2 * a ^ (2 / 3) * C - (-b) ^ (2 / 3) * C * x ^ 2) / (a + b * x ^ 3)))
         F = @integrate($f, x, domain = :complex)

@@ -65,8 +65,11 @@ function complex_real_first(f, x; build, lift, verify::Bool)
         # (a holomorphic antiderivative for every real value of the parameters: at each sign pattern)
         complex_answer_ok_signs(fe, F, string(xs)) || return nothing
         # (a complex zero in each branch-cut argument with a parameter, as the complex routes write it: √(a + 0im)
-        # evaluates at a < 0 where √a throws)
-        complex_zero_args(F, string(xs))
+        # evaluates at a < 0 where √a throws; unless the answer then fails the check, where the integrand has the same
+        # power of a negated parameter: Julia's -(b + 0im) is -b - 0.0im, below the cut, and the answer's (-b + 0im)
+        # takes the other side, 2026-12-08: ∫ (8C + (-b)^(2/3) C x²)/(b x³ - 8) was refused)
+        Z = complex_zero_args(F, string(xs))
+        complex_answer_ok_signs(fe, Z, string(xs)) ? Z : F
     catch err
         # (any failure of real mode is no answer here, a DivideError for log(x - x) too: the complex routes go on)
         (err isa InterruptException || err isa TimedOut) && rethrow()
