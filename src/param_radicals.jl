@@ -151,6 +151,28 @@ function integrate_param_radicals(f, x, rads; build = nothing, lift = nothing, v
         G = integrate_param_conic_hermite(f, x, ut0, b0; build = b0.build, lift = b0.lift, verify = verify)
         G === nothing || return G
     end
+    # a radicand even in x and f odd, x R(x², √u(x²)): u = x² after step EP (whose g √a it keeps: v = ∫ x⁵ √(d + e x²)
+    # in u = x², for (a + b acsc(c x)) x⁵ √(d + e x²) by parts, left a remainder of 30 s), before step PR's substitution (step US's substitution), a radicand linear in w = x²
+    # (the remainder of ∫ atan(a x)/(c + d x²)^(9/2) by parts: 0.01 s and half the answer, where the route below took
+    # 2 s over the opaque roots √c and √(c/d); a function of x² that is not odd is nothing at once)
+    even(p) = all(i -> iszero(p.c[i]) || isodd(i), eachindex(p.c))
+    # (a quadratic c + d x² only, linear in w: for a quartic in x, quadratic in w, step PR's handling of a radicand with
+    # no real values at the parameter values comes first; 2h r² - α² - 2k r⁴ in u = r² wrote log of a negative value)
+    if !rational && USUB_DEPTH[] < 2 && degree(N) == 2 && degree(Dn) == 0 && even(N)
+        bx = Builder(build === nothing ? auto_build(f, x) : build, lift === nothing ? auto_lift(f, x) : lift, x)
+        USUB_DEPTH[] += 1
+        r = try
+            integrate_usub(f, x, mk(bx, :^, x, bx.lift(2)), bx; build = build, lift = lift, verify = verify)
+        catch err
+            (err isa RischNotImplemented || err isa NotElementary || err isa RischError) || rethrow()
+            nothing
+        finally
+            USUB_DEPTH[] -= 1
+        end
+        # (real where f is: 1/(r √(b - r²)) in u = r² gave log of a negative ratio, where step PR writes a real form)
+        r === nothing || real_where_real(f, r, xk) || (r = nothing)
+        r === nothing || return r
+    end
     Rt = frac_term(b0, Ru)
     function κpow(e)                                    # κ^e as a term
         k = 2 * e
@@ -1651,6 +1673,24 @@ function integrate_radical_partial_fractions(f, x, rads; build = nothing, lift =
     length(Fs) == 1 ? Fs[1] : mk(bd, :+, Fs...)
 end
 
+# true when F is real (to rounding) at each sample point where f is real and finite, and there is such a point
+function real_where_real(f, F, xk::String)
+    ev = numeric_evaluator(xk, f, F)
+    found = false
+    for x0 in (0.13, 0.27, 0.41, 0.58, 0.83, 1.21, 1.77, 2.6, -0.37, -1.4)
+        fv, Fv = try
+            ev(f, x0), ev(F, x0)
+        catch
+            continue
+        end
+        (isfinite(fv) && abs(imag(fv)) <= 1e-10 * max(1.0, abs(fv))) || continue
+        isfinite(Fv) || continue
+        abs(imag(Fv)) <= 1e-9 * max(1.0, abs(Fv)) || return false
+        found = true
+    end
+    found
+end
+
 # step EP: f = h·u^E, one quadratic radicand u = a(x) over a parameter field, h rational in x (free of u), E half an odd
 # integer: the conic Hermite reduction (`hyp_reduce`, as step EQ over ℚ) over the parameter field,
 #   ∫ h a^E = g √a + ∫ (P + R/D)/√a,   g ∈ K(x),
@@ -1715,7 +1755,21 @@ function integrate_param_conic_hermite(f, x, ut0, b0::Builder; build, lift, veri
     end
     b = Builder(b0.build, b0.lift, b0.x, T.consts)
     y = mk(b, :sqrt, ut0)
-    Fs = Any[isone(g) ? y : mk(b, :*, frac_term(b, g), y)]
+    # g √a with g = N/(c₀ aᵏ), as it always is for D = c aᵐ: N/(c₀ a^(k - 1/2)), the power of the radicand written once
+    # (as N/(a⁴ expanded) √a, the remainder of ∫ atan(a x)/(c + d x²)^(9/2) by parts, a x N/((1 + a²x²) (expanded)) √a,
+    # went through step US's fallbacks: 31 s, against 2 s before step EP and 0.1 s for the integrand written this way)
+    function gy(g)
+        isone(g) && return y
+        da, dg = degree(a), degree(g.den)
+        k = dg ÷ da
+        if k >= 1 && dg == k * da && monic(g.den) == monic(a)^k
+            c0 = lc(g.den) / lc(a)^k
+            num = frac_term(b, frac(scale(inv(c0), g.num)))
+            return mk(b, :/, num, mk(b, :^, ut0, b.lift((2k - 1) // 2)))
+        end
+        mk(b, :*, frac_term(b, g), y)
+    end
+    Fs = Any[gy(g)]
     W = frac(P) + frac(R, D)
     if !iszero(W)
         # (a RootSum left for the remainder: nothing, the usual route instead. ∫ R/((d + e x + f x²)√(a + c x²)) gives a quartic
