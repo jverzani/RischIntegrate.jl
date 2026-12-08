@@ -94,8 +94,9 @@ function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = fa
 end
 # real mode inside complex mode runs for REAL_FIRST_TIME[] seconds at most (within the call's own `timeout`): past it,
 # nothing, and the complex routes go on (2026-12-07: a radical integrand of the tests with parameters spent hours of
-# real mode in a resultant over a field of parameters)
-const REAL_FIRST_TIME = Ref(20.0)
+# real mode in a resultant over a field of parameters; 30 s since 2026-12-08: at 20 s a dozen of the 2990 sample's
+# answers, 10-20 s alone, were refused under load)
+const REAL_FIRST_TIME = Ref(30.0)
 function real_first_timed(g)
     s = call_state()
     old, oldlimit = s.deadline, s.limit

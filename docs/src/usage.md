@@ -271,9 +271,10 @@ the real axis, with the derivative taken in two directions, so that a point on a
 For an integrand without `im`, real mode's answer is tried first. It is used when it is elementary (no RootSum,
 exponential integral or dilogarithm) and passes that check at points near and far from the real axis, with the
 parameters at every sign pattern (all positive, all negative, alternating). Branch-cut arguments with a parameter get
-a complex zero, `sqrt(a + (0 + 0im))`, so the answer evaluates for negative `a` too. Otherwise, or after 20 seconds
-of real mode, the complex routes below take over. They always answer Gaussians (real mode's `erf` or `erfi`, chosen by
-a parameter's sign, is not used) and integrands with `log(exp(u))`.
+a complex zero, `sqrt(a + (0 + 0im))`, so the answer evaluates for negative `a` too. Otherwise, or after 30 seconds
+of real mode, the complex routes below take over. They always answer integrands with `log(exp(u))`, and they go first
+for integrands with `im` and for Gaussians, which they write with `erfi`. When they refuse, real mode's answer is
+tried after all, checked the same way: for an integrand with `im`, and for an answer with `erf` or `erfi`.
 
 | Integrand | Support | Answer |
 |---|---|---|
