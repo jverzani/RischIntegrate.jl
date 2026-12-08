@@ -65,8 +65,11 @@ function complex_real_first(f, x; build, lift, verify::Bool)
         # (a holomorphic antiderivative for every real value of the parameters: at each sign pattern)
         complex_answer_ok_signs(fe, F, string(xs)) || return nothing
         # (a complex zero in each branch-cut argument with a parameter, as the complex routes write it: √(a + 0im)
-        # evaluates at a < 0 where √a throws)
-        complex_zero_args(F, string(xs))
+        # evaluates at a < 0 where √a throws; unless the answer then fails the check, where the integrand has the same
+        # power of a negated parameter: Julia's -(b + 0im) is -b - 0.0im, below the cut, and the answer's (-b + 0im)
+        # takes the other side, 2026-12-08: ∫ (8C + (-b)^(2/3) C x²)/(b x³ - 8) was refused)
+        Z = complex_zero_args(F, string(xs))
+        complex_answer_ok_signs(fe, Z, string(xs)) ? Z : F
     catch err
         # (any failure of real mode is no answer here, a DivideError for log(x - x) too: the complex routes go on)
         (err isa InterruptException || err isa TimedOut) && rethrow()
@@ -107,7 +110,11 @@ end
 # (and ₂F₁, which Julia evaluates at complex arguments; not Ei, Si, Ci, the polylogarithms' real parts, nor erf and
 # erfi: real mode chooses between them by the sign of a parameter, complex mode writes erfi throughout)
 const REAL_FIRST_OUT = (:+, :-, :*, :/, :^, :exp, :log, :sqrt, :sin, :cos, :tan, :cot, :sec, :csc, :sinh, :cosh,
-                        :tanh, :coth, :sech, :csch, :atan, :asin, :acos, :asinh, :acosh, :atanh, :_₂F₁)
+                        :tanh, :coth, :sech, :csch, :atan, :asin, :acos, :asinh, :acosh, :atanh, :_₂F₁,
+                        # (the reciprocal inverse functions too, which Julia evaluates at complex arguments as the
+                        # inverse functions of 1/z: asec(z) = acos(1/z), acoth(z) = atanh(1/z); 2026-12-08, 26 of the
+                        # 2990 sample's real answers refused for them alone)
+                        :acot, :asec, :acsc, :acoth, :asech, :acsch)
 real_first_output(t) = !(safe_iscall(t) && !isempty(arguments(t))) ||
     (opname(operation(t)) in REAL_FIRST_OUT && all(real_first_output, arguments(t)))
 

@@ -90,10 +90,11 @@ end
         end
     end
     # (answered since 2026-12-07: real mode's answer, checked in complex mode)
-    for f in (:(atan(sqrt(x^2+1))),)
+    # (and acsc(√x) since 2026-12-08: acsc in real mode's answer, x acsc(√x) + √x √(1 - 1/x))
+    for f in (:(atan(sqrt(x^2+1))), :(acsc(sqrt(x))))
         @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
     end
-    for f in (:(x*acot(exp(x))), :(exp(atan(x))*sqrt(x+2)), :(exp(atan(x))/sqrt(1+x^2)), :(asec(x)^2), :(acsc(sqrt(x))))
+    for f in (:(x*acot(exp(x))), :(exp(atan(x))*sqrt(x+2)), :(exp(atan(x))/sqrt(1+x^2)), :(asec(x)^2))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -2118,4 +2119,22 @@ end
     # (an error inside real mode is no answer: the complex routes decide)
     @test_throws Risch.RischNotImplemented Risch.risch_integrate(:(log(x - x)), :x; build = Risch.expr_build,
                                                                  lift = identity, domain = :complex)
+end
+
+@testset "complex mode: real mode's answers with reciprocal inverse functions, and (-b)^(2/3)" begin
+    # (acoth, acsch, asec, acsc, asech, acot in real mode's answer: Julia evaluates them at complex arguments, so
+    # the answer is checked at every sign pattern like the others; 24 of the 2990 sample's answers)
+    for f in (:(x * acoth(a * x)), :(acoth(a * x) / x ^ 5), :(acsch(sqrt(x)) / x ^ 2), :(exp(2 * asech(a * x)) * x ^ 2),
+              :((a + b * asec(c * x)) ^ 2 / x ^ 5), :(acoth(x) / (1 - x ^ 2)))
+        F = @integrate($f, x, domain = :complex)
+        @test F isa Expr
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+    # (the answer without complex zeros where they break the check: Julia's -(b + 0im) is -b - 0.0im, below the cut,
+    # where the integrand's (-b)^(2/3) is the conjugate of the answer's (-b + 0im)^(2/3))
+    for f in (:((8C + (-b) ^ (2 / 3) * C * x ^ 2) / (-8 + b * x ^ 3)),
+              :((-2 * a ^ (2 / 3) * C - (-b) ^ (2 / 3) * C * x ^ 2) / (a + b * x ^ 3)))
+        F = @integrate($f, x, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
 end
