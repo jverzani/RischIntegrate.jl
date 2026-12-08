@@ -2138,3 +2138,17 @@ end
         @test Risch.complex_answer_ok_signs(f, F, "x")
     end
 end
+
+@testset "complex mode: real mode's answer for integrands with i the complex routes refuse" begin
+    # (after the complex routes refuse: real mode over ℚ(i), its answer checked at every sign pattern; 85 of the 2990
+    # sample's 102 such refusals, the Rubi family (a + i a tan(e + f x))^(n/2) most of them)
+    for f in (:(sin(x) / (im + cot(x))), :(sec(c + d * x) * (a + im * a * tan(c + d * x))),
+              :(tan(c + d * x) ^ 3 / sqrt(a + im * a * tan(c + d * x))), :(exp(3 * im * atan(a + b * x)) / x),
+              :((sech(x) + im * tanh(x)) ^ 5), :(1 / (a + im * a * tan(c + d * x)) ^ (4 / 3)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+    # (the complex routes first: 1/(x - i) keeps its one logarithm, testset "complex rational functions with i")
+    @test startswith(string(Risch.risch_integrate(:(1 / (x - im)), :x; build = Risch.expr_build, lift = identity,
+                                                  domain = :complex)), "log(")
+end

@@ -81,8 +81,17 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
         # (real mode first where no branch is at stake, then the complex routes; Expr answers tidied, complex_output.jl)
         F = complex_real_first(f, x; build = build, lift = lift, verify = verify)
         # (complex constants, i, written as they are: COMPLEX_OUT lifts real mode's guard on the real-form output)
-        F === nothing && (F = Base.ScopedValues.with(COMPLEX_OUT => true) do
-            integrate_complex_variable(f, x; build = build, lift = lift, verify = verify)
+        F === nothing && (F = try
+            Base.ScopedValues.with(COMPLEX_OUT => true) do
+                integrate_complex_variable(f, x; build = build, lift = lift, verify = verify)
+            end
+        catch err
+            # (an integrand with i the complex routes refuse: real mode's answer, checked at every sign pattern, 2026-12-08:
+            # (a + i a tan(e + f x))^(n/2) and the like, 101 of the 2990 sample's refusals)
+            (err isa RischNotImplemented && has_imag_unit(f)) || rethrow()
+            G = complex_real_first(f, x; build = build, lift = lift, verify = verify, imag = true)
+            G === nothing && rethrow()
+            G
         end)
         F isa ComplexIntegralWithRootSums ? (F = ComplexIntegralWithRootSums(tidy_complex_answer(F.elementary), F.rootsums,
                                                                             F.var, F.integrand)) :
