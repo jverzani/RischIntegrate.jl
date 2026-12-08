@@ -5028,7 +5028,9 @@ end
               :(x / ((1 + exp(2x)) * (a + b * exp(x) + exp(2x)))),                            # two quadratics (step ST)
               :(x ^ 2 * cosh(x) / (1 + im * sinh(x))))
         t = @elapsed F = Risch.risch_integrate(g, :x; build = build, lift = identity)
-        @test t < 120                                    # (macOS CI ran 3–4× slower than a local run)
+        # (macOS CI ran 3–4× slower than a local run, and once 183 s for one of these, 2026-12-08: the slowest, (c + d x)²/
+        # (a + b tanh(e + f x)), takes about 20 s locally)
+        @test t < 400
         @test occursin("polylog", string(F)) || occursin("log", string(F))
         for vals in P, x0 in (0.3, 1.1, -0.8)
             v = ev(g, merge(vals, Dict(:x => x0)))
