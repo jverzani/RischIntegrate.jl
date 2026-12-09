@@ -2227,8 +2227,9 @@ end
         F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
         @test Risch.complex_answer_ok_signs(f, F, "x")
     end
-    @test string(Risch.risch_integrate(:(exp(atanh(x))), :x; build = Risch.expr_build, lift = identity,
-                                       domain = :complex)) == "asin(x) + -1 * sqrt(1 + -1 * x ^ 2)"
+    # (real-first answers it now, with step XL's exact σ = √(1 + x) √(1 - x²)/(√(1 - x) (1 + x)), 1 off the cuts)
+    F = Risch.risch_integrate(:(exp(atanh(x))), :x; build = Risch.expr_build, lift = identity, domain = :complex)
+    @test occursin("asin(x)", string(F)) && Risch.complex_answer_ok_signs(:(exp(atanh(x))), F, "x")
 end
 
 @testset "complex mode: exp(c acoth u) as σ ((u + 1)/(u - 1))^(c/2)" begin
