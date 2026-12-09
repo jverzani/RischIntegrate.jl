@@ -78,7 +78,11 @@ end
 # u > 1, atanh, and -1 < u < 0, acoth: ∫ x exp(atanh(a x))). When every such exp is a factor of f, σ multiplies the answer
 # (returned as the second value, ∫ σ g = σ ∫ g on each interval), else it is written into g.
 # A sum in the exponent is split, exp(a + b) = exp(a) exp(b). nothing if there is no such exp; else (g, σ or nothing).
-function rewrite_exp_logs(f, x, build, lift; inline::Bool = false)
+# complex = true (domain = :complex): with principal branches, for every complex u, exactly
+#   exp(c atanh u) = (1 + u)^(c/2) (1 - u)^(-c/2)      (Julia's atanh u = ½ (log(1 + u) - log(1 - u))),
+#   exp(c acoth u), the same at v = 1/u, and exp(c i atan u), the same at w = i u; no σ (2026-12-08: real mode's σ
+#   form jumps at Re u = 1 and was refused at every sign pattern, Rubi 7.3.6 and 7.4.3).
+function rewrite_exp_logs(f, x, build, lift; inline::Bool = false, complex::Bool = false)
     @nospecialize f x
     xk = string(x)
     bd = Builder(build === nothing ? auto_build(f, x) : build, lift === nothing ? auto_lift(f, x) : lift, x)
@@ -135,6 +139,11 @@ function rewrite_exp_logs(f, x, build, lift; inline::Bool = false)
     pw(b, e) = isone(e) ? b : mk(bd, :^, b, cterm(bd, e))
     function power(c, L, u)
         L === :log && return pw(u, c)
+        if complex
+            w = L === :iatan ? mk(bd, :*, iunit[], u) : L === :acoth ? mk(bd, :/, one_t, u) : u
+            return mk(bd, :*, pw(mk(bd, :+, one_t, w), Q(c) / 2),
+                      pw(mk(bd, :+, one_t, mk(bd, :*, bd.lift(-1), w)), -Q(c) / 2))
+        end
         if L === :iatan
             iu = mk(bd, :*, iunit[], u)
             return pw(mk(bd, :/, mk(bd, :+, one_t, iu), mk(bd, :+, one_t, mk(bd, :*, bd.lift(-1), iu))), Q(c) / 2)

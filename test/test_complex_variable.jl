@@ -922,10 +922,14 @@ end
                        rtol = 5e-5, atol = 2e-6)
     end
     for f in (:(exp(x)*log(exp(x))), :(exp(x)*log(-exp(x))),
-              :(exp(x)*log(1+exp(x))*log((1+exp(x))^2)),
-              :(exp(log(1+exp(x)))), :(log(1+exp(log(x)))))
+              :(exp(x)*log(1+exp(x))*log((1+exp(x))^2)))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
+    end
+    # (exp(log w) = w for every w ≠ 0: answered since 2026-12-08 by the principal-power rewrite after the complex
+    # routes refuse, x + exp(x) and (x + 1) log(1 + x) - x)
+    for f in (:(exp(log(1+exp(x)))), :(log(1+exp(log(x)))))
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
     end
     @test_throws ArgumentError Risch.complex_check_log_specialization(
         :(log(c+exp(a*x))), Dict("a" => 0, "c" => -1), "x")
@@ -2165,4 +2169,29 @@ end
     # (a Gaussian the complex routes answer keeps their erfi form)
     F = Risch.risch_integrate(:(exp(-a * x ^ 2)), :x; build = Risch.expr_build, lift = identity, domain = :complex)
     @test occursin("erfi", string(F)) && !occursin("erf(", string(F))
+end
+
+@testset "complex mode: exp(c atanh u), exp(c acoth u) as principal powers after the complex routes refuse" begin
+    # (exp(c atanh u) = (1 + u)^(c/2) (1 - u)^(-c/2) for every complex u with principal branches; real mode's form has
+    # the sign √((1 - u)²)/(1 - u), which jumps at Re u = 1)
+    z = 0.37 + 1.4im
+    @test exp(3 * atanh(z)) ≈ (1 + z) ^ (3 / 2) * (1 - z) ^ (-3 / 2)
+    @test exp(acoth(z)) ≈ (1 + 1 / z) ^ (1 / 2) * (1 - 1 / z) ^ (-1 / 2)
+    @test exp(3im * atan(z)) ≈ (1 + im * z) ^ (3 / 2) * (1 - im * z) ^ (-3 / 2)
+    for f in (:(exp(atanh(x))), :(exp(3 * atanh(a * x)) / x ^ 2), :(exp(atanh(a * x)) / (c - a * c * x)),
+              :(exp(atanh(a * x)) * (c - a ^ 2 * c * x ^ 2) ^ (3 / 2)), :(exp(acoth(a * x)) * (c - c / (a * x)) ^ (3 / 2)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+    @test string(Risch.risch_integrate(:(exp(atanh(x))), :x; build = Risch.expr_build, lift = identity,
+                                       domain = :complex)) == "asin(x) + -1 * sqrt(1 + -1 * x ^ 2)"
+end
+
+@testset "complex mode: real mode's acosh answers with √(u - 1) √(u + 1)" begin
+    # (step AB inside real-first too: √(u² - 1) beside acosh(u) is the other branch for Re u < 0)
+    for f in (:(x ^ 3 * acosh(a * x) ^ 3), :((d + e * x ^ 2) ^ 4 * (a + b * acosh(c * x))),
+              :(((d - c ^ 2 * d * x ^ 2) * (a + b * acosh(c * x))) / x ^ 2))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
 end

@@ -87,11 +87,22 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
                 integrate_complex_variable(f, x; build = build, lift = lift, verify = verify)
             end
         catch err
+            err isa RischNotImplemented || rethrow()
             # (an integrand with i the complex routes refuse: real mode's answer, checked at every sign pattern, 2026-12-08:
             # (a + i a tan(e + f x))^(n/2) and the like, 101 of the 2990 sample's refusals; and real mode's answer with
             # erf or erfi, 52 of them)
-            (err isa RischNotImplemented && (has_imag_unit(f) || saw_erf[])) || rethrow()
-            G = complex_real_first(f, x; build = build, lift = lift, verify = verify, fallback = true)
+            G = (has_imag_unit(f) || saw_erf[]) ?
+                complex_real_first(f, x; build = build, lift = lift, verify = verify, fallback = true) : nothing
+            # (exp(c atanh u), exp(c acoth u), exp(c i atan u) and exp(c log u) as products of principal powers, exact for
+            # every complex u, and that integrand in complex mode; 2026-12-08, Rubi 7.3.6 and 7.4.3)
+            if G === nothing && (gr = rewrite_exp_logs(f, x, build, lift; complex = true)) !== nothing
+                G = try
+                    risch_integrate(gr[1], x; build = build, lift = lift, verify = verify, domain = :complex)
+                catch err2
+                    err2 isa RischNotImplemented || rethrow()
+                    nothing
+                end
+            end
             G === nothing && rethrow()
             G
         end)

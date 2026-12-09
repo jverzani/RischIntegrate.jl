@@ -61,6 +61,10 @@ function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = fa
             end
         end
         F === nothing && return nothing
+        # (radicals of u² - 1 for acosh(u) as √(u - 1) √(u + 1), step AB, as the outermost real call writes them: Julia's
+        # acosh(u) has those branches, and √(u² - 1) differs for Re u < 0; 2026-12-08, Rubi 7.2 refused at every sign
+        # pattern)
+        F = acosh_branch_radicals(fe, F, xs, expr_build, identity)
         # (an elementary answer only: Ei, Si, Ci, polylogarithms and the real forms of real mode have no complex
         # methods, and the complex routes return those as objects that evaluate them; Gaussians go there too)
         F isa IntegralWithRootSums && return nothing
