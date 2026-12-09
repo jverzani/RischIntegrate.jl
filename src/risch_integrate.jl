@@ -99,9 +99,26 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
                 (G = ComplexIntegralWithRootSums(0, Any[ComplexSpecialTerm(G, string(x))], string(x), f))
             # (exp(c atanh u), exp(c acoth u), exp(c i atan u) and exp(c log u) as products of principal powers, exact for
             # every complex u, and that integrand in complex mode; 2026-12-08, Rubi 7.3.6 and 7.4.3)
-            if G === nothing && err isa RischNotImplemented && (gr = rewrite_exp_logs(f, x, build, lift; complex = true)) !== nothing
+            # (then exp(c acoth u) as σ ((u + 1)/(u - 1))^(c/2), one radicand, σ = ±1 multiplying the answer)
+            for q in (false, true)
+                (G === nothing && err isa RischNotImplemented) || break
+                (q && !has_op(f, :acoth)) && break
+                gr = rewrite_exp_logs(f, x, build, lift; complex = true, acoth_quotient = q)
+                gr === nothing && break
                 G = try
-                    risch_integrate(gr[1], x; build = build, lift = lift, verify = verify, domain = :complex)
+                    H = risch_integrate(gr[1], x; build = build, lift = lift, verify = verify, domain = :complex)
+                    gr[2] === nothing ? H : H isa ComplexIntegralWithRootSums ? nothing :
+                        mk(Builder(build === nothing ? auto_build(f, x) : build,
+                                   lift === nothing ? auto_lift(f, x) : lift, x), :*, gr[2], H)
+                catch err2
+                    err2 isa RischNotImplemented || rethrow()
+                    nothing
+                end
+            end
+            # (last: the trigonometric and hyperbolic functions of x as exponentials, rewrite_trig_exp, complex_output.jl)
+            if G === nothing && err isa RischNotImplemented && (gt = rewrite_trig_exp(f, x, build, lift)) !== nothing
+                G = try
+                    risch_integrate(gt, x; build = build, lift = lift, verify = verify, domain = :complex)
                 catch err2
                     err2 isa RischNotImplemented || rethrow()
                     nothing
