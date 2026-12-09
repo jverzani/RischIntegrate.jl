@@ -94,7 +94,10 @@ function complex_answer_ok(f, F, xk::String; signs = nothing, points = COMPLEX_C
                 all(isfinite, (fv, d1, di)) || continue
                 sc = max(1.0, abs(fv))
                 abs(d1 - di) > 1e-5 * sc && continue        # (a cut of F near z)
-                abs(d1 - fv) <= 1e-5 * sc
+                # (else the five-point difference with h = 10⁻³, error O(h⁴), roundoff a hundredth of the above: an
+                # answer with large cancelling coefficients, (c + d x)^(5/2)/(x⁴ (a + b x)^(5/2)), was 2·10⁻⁵ off
+                # with h = 10⁻⁵; a wrong answer is off by O(1) with either)
+                abs(d1 - fv) <= 1e-5 * sc || abs((8 * (val(z + 1e-3) - val(z - 1e-3)) - (val(z + 2e-3) - val(z - 2e-3))) / 12e-3 - fv) <= 1e-5 * sc
             catch err
                 (err isa InterruptException || err isa TimedOut) && rethrow()
                 continue

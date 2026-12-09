@@ -56,7 +56,7 @@ function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = fa
     (f isa Expr && build !== nothing && build !== expr_build) && return nothing
     real_answer(fe, xs) = try
         F = real_first_timed() do
-            Base.ScopedValues.with(CALL_DOMAIN => :real) do
+            Base.ScopedValues.with(CALL_DOMAIN => :real, REAL_FIRST_CALL => true) do
                 risch_integrate(fe, xs; build = expr_build, lift = identity, verify = verify)
             end
         end

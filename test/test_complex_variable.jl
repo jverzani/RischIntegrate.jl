@@ -2321,3 +2321,18 @@ end
     end
     @test Risch.rewrite_trig_exp(:(x ^ 2 + 1), :x, Risch.expr_build, identity) === nothing
 end
+
+@testset "complex mode: step PB's and step CB's answers for every sign of the parameters" begin
+    # (step PB: R(x/s)^e back as the integrand's (A + B xⁿ)^e/|K|^e, and asin v as atan(v/√(1 - v²)) in real-first;
+    # step CB in real-first: the factor ∏ (c x)^r/(c^r x^r) · x^(m+1-n)/(xⁿ)^q, 1 for x, c > 0)
+    for f in (:(x * sqrt(a + c * x ^ 4)), :(1 / (x * (a + b * x ^ 4) ^ (1 / 4))), :(x ^ 3 * (a + b * x ^ 3) ^ (2 / 3)),
+              :(1 / sqrt((a - b * x ^ 4) / x ^ 2)), :(tan(x) / sqrt(a + b * cos(x) ^ 4)),
+              :((c * x) ^ (1 / 2) / (a - b * x ^ 2) ^ (3 / 4)), :((a + b * x ^ 2) ^ (4 / 3) / (c * x) ^ (29 / 3)),
+              :(x ^ (9 / 2) / (a * x ^ 2 + b * x ^ 5) ^ (1 / 2)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+    # (real mode's step PB answer itself, with the integrand's radical: for every sign)
+    F = Risch.risch_integrate(:(x * sqrt(a + c * x ^ 4)), :x; build = Risch.expr_build, lift = identity)
+    @test occursin("sqrt(a + c * x ^ 4)", string(F)) && Risch.complex_answer_ok_signs(:(x * sqrt(a + c * x ^ 4)), F, "x")
+end
