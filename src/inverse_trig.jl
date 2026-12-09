@@ -82,7 +82,11 @@ end
 #   exp(c atanh u) = (1 + u)^(c/2) (1 - u)^(-c/2)      (Julia's atanh u = ½ (log(1 + u) - log(1 - u))),
 #   exp(c acoth u), the same at v = 1/u, and exp(c i atan u), the same at w = i u; no σ (2026-12-08: real mode's σ
 #   form jumps at Re u = 1 and was refused at every sign pattern, Rubi 7.3.6 and 7.4.3).
-function rewrite_exp_logs(f, x, build, lift; inline::Bool = false, complex::Bool = false)
+# acoth_quotient (with complex): exp(c acoth u) = σ ((u + 1)/(u - 1))^(c/2) for an integer c instead, one radicand
+# rational in x where 1 ± 1/u are two (real mode's radical steps take one parametric radicand, not 1 ± 1/(a x));
+# σ = (1 + 1/u)^(1/2) (1 - 1/u)^(-1/2) ((u + 1)/(u - 1))^(-1/2) = ±1 is locally constant, needed for odd c, and
+# multiplies the answer as real mode's σ does (2026-12-08)
+function rewrite_exp_logs(f, x, build, lift; inline::Bool = false, complex::Bool = false, acoth_quotient::Bool = false)
     @nospecialize f x
     xk = string(x)
     bd = Builder(build === nothing ? auto_build(f, x) : build, lift === nothing ? auto_lift(f, x) : lift, x)
@@ -139,6 +143,16 @@ function rewrite_exp_logs(f, x, build, lift; inline::Bool = false, complex::Bool
     pw(b, e) = isone(e) ? b : mk(bd, :^, b, cterm(bd, e))
     function power(c, L, u)
         L === :log && return pw(u, c)
+        if complex && acoth_quotient && L === :acoth && isinteger(c)
+            R = mk(bd, :/, mk(bd, :+, u, one_t), mk(bd, :+, u, bd.lift(-1)))
+            r = pw(R, Q(c) / 2)
+            isodd(numerator(Q(c))) || return r
+            v = mk(bd, :/, one_t, u)
+            σ = mk(bd, :*, pw(mk(bd, :+, one_t, v), Q(1, 2)), pw(mk(bd, :+, one_t, mk(bd, :*, bd.lift(-1), v)), Q(-1, 2)),
+                   pw(R, Q(-1, 2)))
+            push!(odd, (string(σ), σ, cur_top[]))
+            return inline ? mk(bd, :*, σ, r) : r
+        end
         if complex
             w = L === :iatan ? mk(bd, :*, iunit[], u) : L === :acoth ? mk(bd, :/, one_t, u) : u
             return mk(bd, :*, pw(mk(bd, :+, one_t, w), Q(c) / 2),
@@ -193,7 +207,8 @@ function rewrite_exp_logs(f, x, build, lift; inline::Bool = false, complex::Bool
     changed || return nothing
     isempty(odd) && return (g, nothing)
     inline && return (g, nothing)
-    all(o -> o[3], odd) || return rewrite_exp_logs(f, x, build, lift; inline = true)   # (an odd power inside a sum)
+    all(o -> o[3], odd) || return rewrite_exp_logs(f, x, build, lift; inline = true, complex = complex,
+                                                   acoth_quotient = acoth_quotient)   # (an odd power inside a sum)
     cnt = Dict{String,Tuple{Any,Int}}()
     for (k, σ, _) in odd
         cnt[k] = (σ, get(cnt, k, (σ, 0))[2] + 1)

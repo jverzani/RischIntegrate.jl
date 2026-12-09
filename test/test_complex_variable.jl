@@ -2198,6 +2198,15 @@ end
                                        domain = :complex)) == "asin(x) + -1 * sqrt(1 + -1 * x ^ 2)"
 end
 
+@testset "complex mode: exp(c acoth u) as σ ((u + 1)/(u - 1))^(c/2)" begin
+    # (one radicand rational in x for real mode's radical steps; σ = ±1 locally constant multiplies the answer)
+    for f in (:(exp(acoth(a * x)) / (c - a ^ 2 * c * x ^ 2) ^ 2), :(exp(3 * acoth(a * x)) * x ^ 2 * sqrt(c - a * c * x)),
+              :(1 / (exp(3 * acoth(a * x)) * (c - a ^ 2 * c * x ^ 2))))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+end
+
 @testset "complex mode: real mode's acosh answers with √(u - 1) √(u + 1)" begin
     # (step AB inside real-first too: √(u² - 1) beside acosh(u) is the other branch for Re u < 0)
     for f in (:(x ^ 3 * acosh(a * x) ^ 3), :((d + e * x ^ 2) ^ 4 * (a + b * acosh(c * x))),
