@@ -628,9 +628,18 @@ end
     for f in (:(x + asinh(x)), :(sqrt(x^2 + 1) + asinh(x)), :(2 * (sqrt(x) + sqrt(x + 1))))
         @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
     end
-    # (since 2026-12-08: real mode's RootSum and ₂F₁ answer, as ComplexRealRootSums)
-    for f in (:(1 / (x^3 + x + 1) + sqrt(x^3 + 1)),)
+    # (since 2026-12-08: real mode's RootSum and ₂F₁ answer, as ComplexRealRootSums, with ₂F₁ answers on; the suite
+    # runs with them off, and then this is refused)
+    hyp = Risch.HYP_ANSWERS[]
+    try
+        Risch.HYP_ANSWERS[] = true
+        f = :(1 / (x^3 + x + 1) + sqrt(x^3 + 1))
         @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+        Risch.HYP_ANSWERS[] = false
+        @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity,
+                                                                     domain = :complex)
+    finally
+        Risch.HYP_ANSWERS[] = hyp
     end
     SymEngine.@vars x a b c
     for f in (x + sqrt(x^2 + 1),
@@ -1127,9 +1136,16 @@ end
     for f in (:(1/(sqrt(x) + sqrt(x+1))), :(1/(1 + sqrt((x+1)^2))), :(1/(1 + sqrt(x^2+a))))
         @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
     end
-    # (since 2026-12-08: real mode's ₂F₁ answer, as a ComplexRealRootSum)
-    @test dok(Risch.risch_integrate(:(1/(1 + sqrt(x^3+1))), :x; build = Risch.expr_build, lift = identity,
-                                    domain = :complex), :(1/(1 + sqrt(x^3+1))), :x)
+    # (since 2026-12-08: real mode's ₂F₁ answer, as a ComplexRealRootSum, with ₂F₁ answers on)
+    let hyp = Risch.HYP_ANSWERS[]
+        Risch.HYP_ANSWERS[] = true
+        try
+            @test dok(Risch.risch_integrate(:(1/(1 + sqrt(x^3+1))), :x; build = Risch.expr_build, lift = identity,
+                                            domain = :complex), :(1/(1 + sqrt(x^3+1))), :x)
+        finally
+            Risch.HYP_ANSWERS[] = hyp
+        end
+    end
     for f in (:(1/(1 + cbrt(x^2+1))),)
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
@@ -1655,9 +1671,16 @@ end
             @test isapprox(di, ev(f, z, av, bv); rtol = 2e-5, atol = 1e-6)
         end
     end
-    # (since 2026-12-08: real mode's ₂F₁ answer, as a ComplexRealRootSum)
-    @test dok(Risch.risch_integrate(:(sqrt(x^3 + 1)), :x; build = Risch.expr_build, lift = identity, domain = :complex),
-              :(sqrt(x^3 + 1)), :x)
+    # (since 2026-12-08: real mode's ₂F₁ answer, as a ComplexRealRootSum, with ₂F₁ answers on)
+    let hyp = Risch.HYP_ANSWERS[]
+        Risch.HYP_ANSWERS[] = true
+        try
+            @test dok(Risch.risch_integrate(:(sqrt(x^3 + 1)), :x; build = Risch.expr_build, lift = identity,
+                                            domain = :complex), :(sqrt(x^3 + 1)), :x)
+        finally
+            Risch.HYP_ANSWERS[] = hyp
+        end
+    end
 end
 
 @testset "complex quadratic radicals with real parameters" begin
@@ -1731,8 +1754,15 @@ end
             end
         end
     end
-    @test dok(Risch.risch_integrate(:(x * sqrt(x^3 + 1)), :x; build = Risch.expr_build, lift = identity,
-                                    domain = :complex), :(x * sqrt(x^3 + 1)), :x)
+    let hyp = Risch.HYP_ANSWERS[]
+        Risch.HYP_ANSWERS[] = true
+        try
+            @test dok(Risch.risch_integrate(:(x * sqrt(x^3 + 1)), :x; build = Risch.expr_build, lift = identity,
+                                            domain = :complex), :(x * sqrt(x^3 + 1)), :x)
+        finally
+            Risch.HYP_ANSWERS[] = hyp
+        end
+    end
     for f in (:(sqrt(x^2 + 1) * sqrt(x^2 + 2)),)
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
