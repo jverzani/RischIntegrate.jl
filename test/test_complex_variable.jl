@@ -2347,3 +2347,10 @@ end
         @test Risch.complex_answer_ok_signs(f, F, "x")
     end
 end
+
+@testset "complex mode: step XL's σ for every complex u in real-first" begin
+    # (exp(atanh u) = (1 + u)^(1/2) (1 - u)^(-1/2) exactly: σ = √(1 + u) √(1 - u²)/(√(1 - u) (1 + u)), not √(w²)/w)
+    f = :(sqrt(c - c / (a * x)) / (exp(acoth(a * x)) * x))
+    F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+    @test Risch.complex_answer_ok_signs(f, F, "x")
+end
