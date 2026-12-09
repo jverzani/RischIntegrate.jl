@@ -2336,3 +2336,14 @@ end
     F = Risch.risch_integrate(:(x * sqrt(a + c * x ^ 4)), :x; build = Risch.expr_build, lift = identity)
     @test occursin("sqrt(a + c * x ^ 4)", string(F)) && Risch.complex_answer_ok_signs(:(x * sqrt(a + c * x ^ 4)), F, "x")
 end
+
+@testset "complex mode: step MR's radicals as the integrand's own" begin
+    # (real-first: v^(1/q) of a radicand written with (sᵐ w)^e = s^(me) w^e, (N/D)^(p/q) = (N D^(q-1))^(p/q)/D^p, for
+    # s, D > 0 only, as W^α v^β, W = t D^p/s^(me) with the integrand's radical t)
+    for f in (:(exp(c * (a + b * x)) * sqrt(sech(a * c + b * c * x) ^ 2)), :(1 / (a - a * cosh(c + d * x)) ^ (1 / 2)),
+              :((sec(e + f * x) * sqrt(c - c * sec(e + f * x))) / (a + a * sec(e + f * x)) ^ (3 / 2)),
+              :((a * tanh(x) ^ 3) ^ (3 / 2)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+end

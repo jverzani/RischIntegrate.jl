@@ -190,10 +190,37 @@ function mr_direct(f, x; build = nothing, lift = nothing, verify::Bool = true)
         end
         gr = real_frac(g)
         gr === nothing && return nothing
-        H = mr_piece(f, x, bd, T, radt, Usx, real_frac, RC, kind, gr; build = build, lift = lift, verify = verify)
-        H === nothing && return nothing
+        Hm = mr_piece(f, x, bd, T, radt, Usx, real_frac, RC, kind, gr; build = build, lift = lift, verify = verify)
+        Hm === nothing && return nothing
+        H, maps = Hm
         st = mk(bd, kind, ut)
-        back(t) = isnode(t) ? term_rebuild(bd, t, Any[back(s) for s in arguments(t)]) : (string(t) == xk ? st : t)
+        back0(t) = isnode(t) ? term_rebuild(bd, t, Any[back0(s) for s in arguments(t)]) : (string(t) == xk ? st : t)
+        # in real-first (complex mode): the answer's radical v^(j/q) of a radicand written with (sᵐ w)^e = s^(me) w^e or
+        # (N/D)^(p/q) = (N D^(q-1))^(p/q)/D^p, identities for s > 0, D > 0 only, as the integrand's own radical t:
+        # v^(1/q) = W^α v^β with W = t D^p/s^(me) (W^q = v^p exactly) and α p + β q = 1. Then the answer holds by an
+        # identity off the real line too (∫ e^(c(a + b x)) √(sech²(a c + b c x)): F′ = ±f there before)
+        function back(t)
+            isnode(t) || return string(t) == xk ? st : t
+            rp = radical_parts(t)
+            if rp !== nothing && REAL_FIRST_CALL[]
+                ε, u = rp
+                for (tx, ut0, e, stm, dtm) in maps
+                    (string(u) == string(ut0) ||
+                     (re = radicand_element(u, xk); re !== nothing && re == radicand_element(ut0, xk))) || continue
+                    p, q = Int(numerator(e)), Int(denominator(e))
+                    jq = ε * q
+                    isone(denominator(jq)) || continue
+                    _, α, β = gcdx(p, q)
+                    W = tx
+                    dtm === nothing || (W = mk(bd, :*, W, back0(dtm)))
+                    stm === nothing || (W = mk(bd, :/, W, back0(stm)))
+                    pw(b, k) = k == 1 ? b : mk(bd, :^, b, bd.lift(k))
+                    Y = iszero(β) ? pw(W, α) : mk(bd, :*, pw(W, α), pw(back0(ut0), β))
+                    return pw(Y, Int(jq))
+                end
+            end
+            term_rebuild(bd, t, Any[back(s) for s in arguments(t)])
+        end
         Hb = subst_answer(H, back, bd)
         Hb === nothing && return nothing
         push!(total, Hb)
@@ -206,6 +233,7 @@ end
 function mr_piece(f, x, bd, T, radt, Usx, real_frac, RC, kind, gr; build, lift, verify)
     @nospecialize f x
     consts = copy(T.consts)
+    maps = Any[]                                        # (t, v term, e, sᵐᵉ, Dᵖ) where a real-only identity was used
     for (kk, t) in radt
         j = findfirst(c -> c.kind === :sym && string(c.term) == kk, consts)
         j === nothing && return nothing
@@ -241,11 +269,12 @@ function mr_piece(f, x, bd, T, radt, Usx, real_frac, RC, kind, gr; build, lift, 
         rt = isone(v) ? nothing : e == 1 // 2 ? mk(bd, :sqrt, ut) : mk(bd, :^, ut, bd.lift(e))
         dt === nothing || (rt = mk(bd, :/, rt === nothing ? bd.lift(1) : rt, dt))
         st = iszero(sm) ? nothing : isone(sm) ? bd.x : mk(bd, :^, bd.x, bd.lift(sm))
+        (st === nothing && dt === nothing) || push!(maps, (t, ut, e, st, dt))
         consts[j] = ConstGen(:sym, Q(0), rt === nothing ? (st === nothing ? bd.lift(1) : st) :
                                               st === nothing ? rt : mk(bd, :*, st, rt))
     end
     bs = Builder(bd.build, bd.lift, x, consts)
-    risch_integrate(frac_term(bs, gr), x; build = build, lift = lift, verify = verify)
+    risch_integrate(frac_term(bs, gr), x; build = build, lift = lift, verify = verify), maps
 end
 
 # the order of s in h ∈ C(s): h = sᵐ·(unit at s = 0)
