@@ -67,7 +67,20 @@ function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = fa
         F = acosh_branch_radicals(fe, F, xs, expr_build, identity)
         # (an elementary answer only: Ei, Si, Ci, polylogarithms and the real forms of real mode have no complex
         # methods, and the complex routes return those as objects that evaluate them; Gaussians go there too)
-        F isa IntegralWithRootSums && return nothing
+        # (real mode's RootSums with `fallback` and Expr input only: as ComplexRealRootSums, principal logarithms, the
+        # elementary part beside them a ComplexSpecialTerm when it has Ei, Si, …; 2026-12-08, 16 of the 2990 sample's
+        # refusals)
+        if F isa IntegralWithRootSums
+            (f isa Expr && real_first_output(F.elementary, REAL_FIRST_SPECIAL)) || return nothing
+            saw_special === nothing || (saw_special[] = true)
+            fallback || return nothing
+            xk = string(xs)
+            rsl = Any[ComplexRealRootSum(r, xk) for r in F.rootsums]
+            el = F.elementary
+            real_first_output(el) || (push!(rsl, ComplexSpecialTerm(el, xk)); el = 0)
+            G = ComplexIntegralWithRootSums(el, rsl, xk, nothing)
+            return complex_answer_ok_signs(fe, G, xk) ? G : nothing
+        end
         # (erf and erfi, Ei, Si, Ci, li2 and polylog with `fallback` only, after the complex routes refused, which write
         # erfi throughout and return the others as terms of their own; the first pass notes in saw_special that an answer
         # had them, so that the fallback runs real mode again only then)
@@ -131,6 +144,46 @@ const REAL_FIRST_OUT = (:+, :-, :*, :/, :^, :exp, :log, :sqrt, :sin, :cos, :tan,
                         # inverse functions of 1/z: asec(z) = acos(1/z), acoth(z) = atanh(1/z); 2026-12-08, 26 of the
                         # 2990 sample's real answers refused for them alone)
                         :acot, :asec, :acsc, :acoth, :asech, :acsch)
+# the trigonometric and hyperbolic functions of x as exponentials, exact for every complex argument:
+#   sin u = (E - 1/E)/(2i), cos u = (E + 1/E)/2, tan u = (E - 1/E)/(i (E + 1/E)), …, E = exp(i u); sinh u = (e^u - e^-u)/2, …
+# (complex mode's last fallback, a rational function of exponentials for the tower routes; 2026-12-08: (a + i a tan)ⁿ
+# cosᵐ, Rubi 4.3, 4.4); nothing when f has none
+const TRIG_EXP_OPS = (:sin, :cos, :tan, :cot, :sec, :csc, :sinh, :cosh, :tanh, :coth, :sech, :csch)
+function rewrite_trig_exp(f, x, build, lift)
+    @nospecialize f x
+    xk = string(x)
+    bd = Builder(build === nothing ? auto_build(f, x) : build, lift === nothing ? auto_lift(f, x) : lift, x)
+    I = mk(bd, :sqrt, bd.lift(-1))
+    changed = false
+    function rw(t)
+        safe_iscall(t) || return t
+        args = arguments(t)
+        isempty(args) && return t
+        nargs = Any[rw(a) for a in args]
+        n = opname(operation(t))
+        if n in TRIG_EXP_OPS && length(nargs) == 1 && has_x(nargs[1], xk)
+            changed = true
+            u = nargs[1]
+            hyp = n in (:sinh, :cosh, :tanh, :coth, :sech, :csch)
+            E = mk(bd, :exp, hyp ? u : mk(bd, :*, I, u))
+            Einv = mk(bd, :exp, mk(bd, :*, bd.lift(-1), hyp ? u : mk(bd, :*, I, u)))
+            dif = mk(bd, :+, E, mk(bd, :*, bd.lift(-1), Einv))
+            sm = mk(bd, :+, E, Einv)
+            k = hyp ? bd.lift(1) : I                    # sin = dif/(2i), sinh = dif/2
+            base = n in (:sin, :sinh) ? mk(bd, :/, dif, mk(bd, :*, bd.lift(2), k)) :
+                   n in (:cos, :cosh) ? mk(bd, :/, sm, bd.lift(2)) :
+                   n in (:tan, :tanh) ? mk(bd, :/, dif, mk(bd, :*, k, sm)) :
+                   n in (:cot, :coth) ? mk(bd, :/, mk(bd, :*, k, sm), dif) :
+                   n in (:sec, :sech) ? mk(bd, :/, bd.lift(2), sm) :
+                                        mk(bd, :/, mk(bd, :*, bd.lift(2), k), dif)
+            return base
+        end
+        all(i -> nargs[i] === args[i], eachindex(args)) ? t : term_rebuild(bd, t, nargs)
+    end
+    g = rw(f)
+    changed ? g : nothing
+end
+
 const REAL_FIRST_ERF = (:erf, :erfi)
 # (the functions of real mode's answers the fallback takes: erf and erfi, which Julia evaluates at complex arguments, and
 # those the answer check evaluates by complex versions, complex_check_fn, the answer then a ComplexSpecialTerm;

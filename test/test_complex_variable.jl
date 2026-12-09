@@ -628,9 +628,9 @@ end
     for f in (:(x + asinh(x)), :(sqrt(x^2 + 1) + asinh(x)), :(2 * (sqrt(x) + sqrt(x + 1))))
         @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
     end
+    # (since 2026-12-08: real mode's RootSum and ₂F₁ answer, as ComplexRealRootSums)
     for f in (:(1 / (x^3 + x + 1) + sqrt(x^3 + 1)),)
-        @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
-            build = Risch.expr_build, lift = identity, domain = :complex)
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
     end
     SymEngine.@vars x a b c
     for f in (x + sqrt(x^2 + 1),
@@ -1127,7 +1127,10 @@ end
     for f in (:(1/(sqrt(x) + sqrt(x+1))), :(1/(1 + sqrt((x+1)^2))), :(1/(1 + sqrt(x^2+a))))
         @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
     end
-    for f in (:(1/(1 + sqrt(x^3+1))), :(1/(1 + cbrt(x^2+1))))
+    # (since 2026-12-08: real mode's ₂F₁ answer, as a ComplexRealRootSum)
+    @test dok(Risch.risch_integrate(:(1/(1 + sqrt(x^3+1))), :x; build = Risch.expr_build, lift = identity,
+                                    domain = :complex), :(1/(1 + sqrt(x^3+1))), :x)
+    for f in (:(1/(1 + cbrt(x^2+1))),)
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -1652,10 +1655,9 @@ end
             @test isapprox(di, ev(f, z, av, bv); rtol = 2e-5, atol = 1e-6)
         end
     end
-    for f in (:(sqrt(x^3 + 1)),)
-        @test_throws Risch.RischNotImplemented Risch.risch_integrate(
-            f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
-    end
+    # (since 2026-12-08: real mode's ₂F₁ answer, as a ComplexRealRootSum)
+    @test dok(Risch.risch_integrate(:(sqrt(x^3 + 1)), :x; build = Risch.expr_build, lift = identity, domain = :complex),
+              :(sqrt(x^3 + 1)), :x)
 end
 
 @testset "complex quadratic radicals with real parameters" begin
@@ -1729,8 +1731,9 @@ end
             end
         end
     end
-    for f in (:(sqrt(x^2 + 1) * sqrt(x^2 + 2)),
-              :(x * sqrt(x^3 + 1)))
+    @test dok(Risch.risch_integrate(:(x * sqrt(x^3 + 1)), :x; build = Risch.expr_build, lift = identity,
+                                    domain = :complex), :(x * sqrt(x^3 + 1)), :x)
+    for f in (:(sqrt(x^2 + 1) * sqrt(x^2 + 2)),)
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -2267,4 +2270,24 @@ end
         F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
         @test Risch.complex_answer_ok_signs(f, F, "x")
     end
+end
+
+@testset "complex mode: real mode's RootSums as ComplexRealRootSums" begin
+    # (after the complex routes refuse: Σ α log W(α, x) with principal logarithms, checked at every sign pattern)
+    for f in (:(1 / (x * (1 - x ^ 3) ^ (1 / 3) * (1 + x ^ 3))), :(atan(x * sqrt(1 - x ^ 2))),
+              :(csc(c + d * x) / (a + b * sin(c + d * x) ^ 3)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test F isa Risch.ComplexIntegralWithRootSums && any(r -> r isa Risch.ComplexRealRootSum, F.rootsums)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+end
+
+@testset "complex mode: trigonometric functions as exponentials after the complex routes refuse" begin
+    # (exact for every complex argument: (a + i a tan u)ⁿ cosᵐ u and the like become rational in exp(i u))
+    for f in (:(cos(c + d * x) ^ 4 / (a + im * a * tan(c + d * x)) ^ 4), :(1 / (a + im * a * tan(c + d * x)) ^ 2),
+              :((c + d * x) ^ 2 / (a + im * a * cot(e + f * x)) ^ 3))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test occursin("exp(", string(F)) && Risch.complex_answer_ok_signs(f, F, "x")
+    end
+    @test Risch.rewrite_trig_exp(:(x ^ 2 + 1), :x, Risch.expr_build, identity) === nothing
 end

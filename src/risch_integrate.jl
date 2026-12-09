@@ -115,6 +115,15 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
                     nothing
                 end
             end
+            # (last: the trigonometric and hyperbolic functions of x as exponentials, rewrite_trig_exp, complex_output.jl)
+            if G === nothing && err isa RischNotImplemented && (gt = rewrite_trig_exp(f, x, build, lift)) !== nothing
+                G = try
+                    risch_integrate(gt, x; build = build, lift = lift, verify = verify, domain = :complex)
+                catch err2
+                    err2 isa RischNotImplemented || rethrow()
+                    nothing
+                end
+            end
             G === nothing && rethrow()
             G
         end)
