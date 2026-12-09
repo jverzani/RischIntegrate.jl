@@ -135,7 +135,8 @@ const REAL_FIRST_ERF = (:erf, :erfi)
 # (the functions of real mode's answers the fallback takes: erf and erfi, which Julia evaluates at complex arguments, and
 # those the answer check evaluates by complex versions, complex_check_fn, the answer then a ComplexSpecialTerm;
 # 2026-12-08: 114 of the 2990 sample's 159 refusals for them; not real mode's real parts, repolylog, impolylog, clausen)
-const REAL_FIRST_NONELEM = (:expinti, :sinint, :cosint, :sinhint, :coshint, :Ei, :Si, :Ci, :Shi, :Chi, :li2, :polylog)
+const REAL_FIRST_NONELEM = (:expinti, :sinint, :cosint, :sinhint, :coshint, :Ei, :Si, :Ci, :Shi, :Chi, :li2, :polylog,
+                            :lambertw, :LambertW, :FresnelS, :FresnelC, :fresnels, :fresnelc)
 const REAL_FIRST_SPECIAL = (REAL_FIRST_ERF..., REAL_FIRST_NONELEM...)
 real_first_output(t, extra = ()) = !(safe_iscall(t) && !isempty(arguments(t))) ||
     ((opname(operation(t)) in REAL_FIRST_OUT || opname(operation(t)) in extra) &&

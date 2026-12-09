@@ -2238,3 +2238,24 @@ end
     @test_throws Risch.NotElementary Risch.risch_integrate(:(exp(x ^ 3)), :x; build = Risch.expr_build, lift = identity,
                                                            domain = :complex)
 end
+
+@testset "complex mode: Lambert W, Fresnel and Eₙ at complex points" begin
+    # (principal W: w eʷ = z, |Im w| < π; W(-1) and W at the branch point)
+    @test Risch.complex_lambertw(-1.0) ≈ -0.3181315052047642 + 1.3372357014306893im
+    @test isapprox(Risch.complex_lambertw(-exp(-1)), -1; atol = 1e-7)
+    for z in (0.4 + 0.3im, -0.8 - 0.03im, 12.0 - 40im, -3.0 + 0.0im)
+        w = Risch.complex_lambertw(z)
+        @test w * exp(w) ≈ z && abs(imag(w)) < π
+    end
+    # (FresnelS, FresnelC entire, S′(z) = sin(πz²/2); Eₙ(z) = ∫₁^∞ e^(-zt)/tⁿ dt)
+    z, h = 0.7 - 1.2im, 1e-6
+    @test (Risch.complex_fresnels(z + h) - Risch.complex_fresnels(z - h)) / 2h ≈ sin(π * z ^ 2 / 2)
+    @test (Risch.complex_fresnelc(z + h) - Risch.complex_fresnelc(z - h)) / 2h ≈ cos(π * z ^ 2 / 2)
+    @test Risch.complex_ei_n(2, z) ≈ -0.03545987717802057 + 0.18475352287441693im
+    # (real mode's answers with them, after the complex routes refuse: 19 of the 2990 sample's 22)
+    for f in (:(LambertW(a + b * x) ^ 4), :(x ^ 3 / LambertW(a * x)), :(1 / sqrt(c * LambertW(a + b * x))),
+              :((c + d * x) ^ 2 * FresnelS(a + b * x)), :(Ei(-1, a + b * x)), :(x * Ei(-3, b * x)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+end

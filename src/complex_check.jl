@@ -10,12 +10,45 @@ const COMPLEX_CHECK_POINTS = (0.37 + 0.21im, -1.13 + 0.59im, 0.83 - 1.41im, -0.4
 
 # special functions whose Julia methods are real-only or have another branch: their complex versions
 # (Ei, Si, Ci, Shi, Chi: real mode's names for them in some answers)
-complex_check_fn(n::Symbol) = n in (:expinti, :Ei) ? complex_ei : n in (:sinint, :Si) ? complex_sinint :
+complex_check_fn(n::Symbol) = n === :Ei ? complex_ei_n : n === :expinti ? complex_ei :
+                              n in (:sinint, :Si) ? complex_sinint :
+                              n in (:lambertw, :LambertW) ? complex_lambertw :
+                              n in (:FresnelS, :fresnels) ? complex_fresnels : n in (:FresnelC, :fresnelc) ? complex_fresnelc :
                               n in (:cosint, :Ci) ? complex_cosint :
                               n in (:sinhint, :Shi) ? (z -> -im * complex_sinint(im * z)) :
                               n in (:coshint, :Chi) ? complex_coshint : nothing
 # (Chi z = γ + log z + ∫₀ᶻ (cosh t - 1)/t dt, principal log: Ci(i z) - iπ/2 for arg z ≤ π/2, and 2πi more for
 # π/2 < arg z ≤ π, where i z crosses Ci's cut; 2026-12-08, off by 2πi there before, 6e-12 against quadrature now)
+# (Ei(z), and Rubi's Ei(n, z) = Eₙ(z) = ∫₁^∞ e^(-z t)/tⁿ dt, step EN, by SpecialFunctions' expint(n, z), principal)
+complex_ei_n(z) = complex_ei(ComplexF64(z))
+function complex_ei_n(n, z)
+    (iszero(imag(n)) && isinteger(real(n))) || throw(DomainError(n, "Ei(n, z): a non-integer order"))
+    expint(Int(real(n)), ComplexF64(z))
+end
+# (FresnelS, FresnelC: entire, in their erf form, as step EF checks them)
+complex_fresnels(z) = (1 + im) / 4 * (erf((1 + im) * sqrt(π) * z / 2) - im * erf((1 - im) * sqrt(π) * z / 2))
+complex_fresnelc(z) = (1 - im) / 4 * (erf((1 + im) * sqrt(π) * z / 2) + im * erf((1 - im) * sqrt(π) * z / 2))
+# (Lambert's W, principal branch, cut (-∞, -1/e]: Halley's iteration from several starts, the first value with
+# w eʷ = z in the principal region |Im w| < π, Re w > -Im w cot(Im w); 200 000 random points, 2026-12-08)
+function complex_lambertw(z)
+    z = ComplexF64(z)
+    iszero(z) && return z
+    function halley(w)
+        for _ in 1:100
+            e = exp(w); f = w * e - z
+            δ = f / (e * (w + 1) - (w + 2) * f / (2w + 2)); w -= δ
+            (isfinite(w) && abs(δ) > 4eps() * (1 + abs(w))) || break
+        end
+        w
+    end
+    principal(w) = (v = imag(w); abs(v) < π && (abs(v) < 1e-12 ? real(w) >= -1 : real(w) > -v * cot(v) - 1e-9))
+    L = log(z)
+    for w0 in (-1 + sqrt(2 * (ℯ * z + 1)), log1p(z), L - log(L), z)
+        w = halley(w0)
+        (isfinite(w) && abs(w * exp(w) - z) <= 1e-12 * max(1, abs(z)) && principal(w)) && return w
+    end
+    throw(RischError("lambertw: no principal value found at $z"))
+end
 complex_coshint(z) = complex_cosint(ComplexF64(im * z)) - im * π / 2 + (real(z) < 0 && !signbit(imag(z)) ? 2π * im : 0)
 
 # t at x = z (ComplexF64), parameters from LEAF_VALUES
