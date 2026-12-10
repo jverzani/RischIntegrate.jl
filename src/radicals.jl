@@ -589,13 +589,46 @@ function negative_radicands(f, rads, xk::String, b0::Builder)
     rw(f)
 end
 
+# step NP's radicals √(-u)^k written back as (-i √u)^k, u one of rads' never-positive radicands
+function np_back(F, rads, xk::String, b0::Builder)
+    negs = Dict{Any,Any}()                              # -u (element) ↦ the term √u
+    for (_, ut) in rads
+        ue = radicand_element(ut, xk)
+        (ue === nothing || is_const_radicand(ue) || !never_positive(ue)) && continue
+        negs[-ue] = mk(b0, :*, b0.lift(-im), mk(b0, :sqrt, ut))
+    end
+    isempty(negs) && return F
+    function rw(t)
+        safe_iscall(t) || return t
+        args = arguments(t)
+        isempty(args) && return t
+        rp = radical_parts(t)
+        if rp !== nothing
+            ue = radicand_element(rp[2], xk)
+            k = 2 * rp[1]
+            if ue !== nothing && haskey(negs, ue) && isone(denominator(k))
+                w = negs[ue]
+                return isone(k) ? w : mk(b0, :^, w, b0.lift(Int(numerator(k))))
+            end
+        end
+        term_rebuild(b0, t, Any[rw(a) for a in args])
+    end
+    rw(F)
+end
+
 const RADICAL_SPLIT_INDEX = 12
 function integrate_radical(f, x, rads; build = nothing, lift = nothing, verify::Bool = true)
     @nospecialize f x
     xk = string(x)
     let b = Builder(build === nothing ? auto_build(f, x) : build, lift === nothing ? auto_lift(f, x) : lift, x)
         f2 = negative_radicands(f, rads, xk, b)
-        f2 === nothing || return risch_integrate(f2, x; build = build, lift = lift, verify = verify)
+        if f2 !== nothing
+            F = risch_integrate(f2, x; build = build, lift = lift, verify = verify)
+            # (in real-first, complex mode: F is algebraic in Y = √(-u), so Y ↦ -i √u, i Y = √u, holds for every
+            # complex x; i √(-u) = √u on ℝ only, ±1 off it: ∫ √(-1 - 4x²), √(-1 - coth² x), 2026-12-09)
+            (REAL_FIRST_CALL[] && !(F isa IntegralWithRootSums)) && (F = np_back(F, rads, xk, b))
+            return F
+        end
     end
     # a large root index (x^2.5556 = x^(6389/2500)) beside radical-free summands: those apart. The substitution
     # x = u^2500 made x/(x - 3.6⁷⁰) a rational integral of degree 2500 in u that did not finish, and x/(x - 5)

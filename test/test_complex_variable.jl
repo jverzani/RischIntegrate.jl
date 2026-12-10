@@ -2370,3 +2370,11 @@ end
                               build = Risch.expr_build, lift = identity)
     @test occursin("sqrt(1 - x ^ 2) * sqrt(1 - 1 / x ^ 2)", string(F))
 end
+
+@testset "complex mode: step NP's √(-u) written back as -i √u in real-first" begin
+    # (u ≤ 0 on ℝ: i √(-u) = √u on ℝ only; F is algebraic in √(-u), so √(-u) ↦ -i √u holds for every complex x)
+    for f in (:(sqrt(-1 - 4 * x ^ 2)), :(sqrt(-1 - coth(x) ^ 2)), :((-1 - cot(x) ^ 2) ^ (3 / 2)), :(sqrt(-1 - csc(x) ^ 2)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+end
