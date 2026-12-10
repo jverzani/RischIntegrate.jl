@@ -106,7 +106,11 @@ function integrate_biquadratic(f, x, xk::String, groups, b0::Builder, verify::Bo
     if !iszero(f3)
         F3 = risch_integrate(mk(b0, :*, frac_term(b0, f3), mk(b0, :sqrt, abterm)), x; kw...)
         yz = mk(b0, :*, mk(b0, :sqrt, aterm), mk(b0, :sqrt, bterm))
-        back(t) = biq_rewrite(t, xk, ab, yz, b0)
+        # (ab ≤ 0 on ℝ: step NP integrated i √(-ab) for √(ab), so F₃ is in √(-ab), and √(-ab) = -i √a √b makes
+        # i √(-ab) = √a √b; F₃ is algebraic in that radical, so this holds for every complex x, and the merged
+        # √(-ab) with its real-line sign σ = √(-ab)/s is gone: ∫ exp(3 acoth(a x)) √(c - a² c x²)/x³, 2026-12-09)
+        nyz = mk(b0, :*, b0.lift(-im), yz)
+        back(t) = biq_rewrite(t, xk, ab, yz, b0; nab = -ab, nyz = nyz)
         F3 = F3 isa IntegralWithRootSums ?
              IntegralWithRootSums(back(F3.elementary), Any[biq_rewrite_rs(r, back) for r in F3.rootsums], F3.var) :
              back(F3)
@@ -126,17 +130,19 @@ function integrate_biquadratic(f, x, xk::String, groups, b0::Builder, verify::Bo
     isempty(rss) ? Et : IntegralWithRootSums(Et, rss, xk)
 end
 
-# √(ab)^k ↦ (√a √b)^k in a term
-function biq_rewrite(t, xk::String, ab, yz, b0::Builder)
+# √(ab)^k ↦ (√a √b)^k in a term (and √(-ab)^k ↦ nyz^k, nyz = -i √a √b, when given)
+function biq_rewrite(t, xk::String, ab, yz, b0::Builder; nab = nothing, nyz = nothing)
     safe_iscall(t) || return t
     args = arguments(t)
     isempty(args) && return t
     rp = radical_parts(t)
-    if rp !== nothing && radicand_element(rp[2], xk) == ab
+    if rp !== nothing
+        ue = radicand_element(rp[2], xk)
+        w = ue === nothing ? nothing : ue == ab ? yz : (nab !== nothing && ue == nab) ? nyz : nothing
         k = 2 * rp[1]
-        isone(denominator(k)) && return isone(k) ? yz : mk(b0, :^, yz, b0.lift(Int(numerator(k))))
+        (w !== nothing && isone(denominator(k))) && return isone(k) ? w : mk(b0, :^, w, b0.lift(Int(numerator(k))))
     end
-    b0.build(op_function(t), (biq_rewrite(s, xk, ab, yz, b0) for s in args)...)
+    b0.build(op_function(t), (biq_rewrite(s, xk, ab, yz, b0; nab = nab, nyz = nyz) for s in args)...)
 end
 biq_rewrite_rs(r::TermRootSum, back) =
     TermRootSum(r.poly, Any[c === nothing ? nothing : c isa Tuple ? map(t -> t === nothing ? nothing : back(t), c) : back(c)
