@@ -768,6 +768,27 @@ integrate_quartic_goursat(f, x; build = nothing, lift = nothing, verify::Bool = 
 # t with each symbol that is a key of `d` replaced by its value
 subst_symbols(t, d::AbstractDict) = t isa Symbol ? get(d, t, t) : t isa Expr ? Expr(t.head, (subst_symbols(a, d) for a in t.args)...) : t
 
+# m when V = x^k (k free of x) and s k = m is rational, else nothing: then (c V)^s/x^m is constant for every
+# complex x off its branch cuts (its logarithmic derivative s k/x - m/x is zero), where (c V)^s/V^s is constant
+# on x > 0 only ((xⁿ)^(1/n) ≠ x off ℝ, so a complex-mode check refused (c xⁿ)^(1/n) (a + b (c xⁿ)^(1/n)), 573)
+function power_x_exponent(V, s, x; mul = (a, b) -> Expr(:call, :*, a, b))
+    @nospecialize V s x
+    xk = string(x)
+    k = string(V) == xk ? 1 :
+        (safe_iscall(V) && opname(operation(V)) === :^ && length(arguments(V)) == 2 &&
+         string(arguments(V)[1]) == xk && !has_x(arguments(V)[2], xk)) ? arguments(V)[2] : nothing
+    k === nothing && return nothing
+    T, el = try
+        build_tower(mul(s, k), xk)
+    catch e
+        (e isa RischNotImplemented || e isa RischError || e isa DivideError) || rethrow()
+        return nothing
+    end
+    (isempty(T.levels) && isone(el.den) && degree(el.num) <= 0) || return nothing
+    m = isempty(el.num.c) ? nothing : crational(el.num.c[1])
+    (m === nothing || iszero(m)) ? nothing : isinteger(m) ? Int(m) : m
+end
+
 # step XK in every occurrence: each (c V)^s of f (s free of x and not a number, c the factors of its base free of x)
 # is κ V^s, κ a new symbol standing for the constant (c V)^s/V^s. Step XK takes such a power as a factor of f only;
 # (c xⁿ)^(1/n) (a + b (c xⁿ)^(1/n)) has one inside a sum (sample 573). An elementary answer only (κ is not real for
@@ -787,7 +808,8 @@ function power_content_expr(f, xs::Symbol; verify::Bool = true)
                 vs = [pw(u, j) for (u, j) in bfs if has_x(u, xk)]
                 if length(vs) < length(bfs) && !isempty(vs)
                     V = length(vs) == 1 ? vs[1] : Expr(:call, :*, vs...)
-                    Vs = Expr(:call, :^, V, s)
+                    m = power_x_exponent(V, s, xs)
+                    Vs = m === nothing ? Expr(:call, :^, V, s) : isone(m) ? xs : Expr(:call, :^, xs, m)
                     κ = get!(() -> gensym("κ"), κs, (B, s))
                     Ks[κ] = Expr(:call, :/, Expr(:call, :^, B, s), Vs)
                     return Expr(:call, :*, κ, Vs)
