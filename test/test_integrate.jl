@@ -5471,13 +5471,15 @@ end
     @test isapprox(ev(F, π) - ev(F, 0.0), π ^ 2 / 4; rtol = 1e-10)
 end
 
-@testset "step PR: the answer in the integrand's own radicand; ±σ for odd powers of √(σ²) from the sign oracle" begin
+@testset "step PR: the answer in the integrand's own radicand when the sign oracle knows σ's sign; then ±σ for √(σ²)" begin
     # (SymPy #10211 through SymJIntegrate: √(1 + ((x - y)/h)²) needed h > 0 to simplify; and h³ for (h²)^(3/2), h > 0)
     f = :(1 / sqrt((y - x) ^ 2 + h ^ 2) ^ 3)
-    F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity)
-    @test occursin("sqrt((y - x) ^ 2 + h ^ 2)", string(F)) && !occursin("sqrt(1 +", string(F))
     Fp = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, sign = p -> 1)
     @test !occursin("sqrt(h ^ 2)", string(Fp)) && occursin("sqrt((y - x) ^ 2 + h ^ 2)", string(Fp))
-    F2 = Risch.risch_integrate(:(sqrt(a ^ 2 - x ^ 2)), :x; build = Risch.expr_build, lift = identity)
+    F2 = Risch.risch_integrate(:(sqrt(a ^ 2 - x ^ 2)), :x; build = Risch.expr_build, lift = identity, sign = p -> 1)
     @test occursin("sqrt(a ^ 2 - x ^ 2)", string(F2))
+    # (σ's sign unknown: the normalized radicand, one asinh form log(√(1 + v²) + v) for every sign of σ, where
+    # log(√u₀/√(σ²) + v/σ) split into cases on σ for SymJIntegrate, SymPy #12568)
+    F3 = Risch.risch_integrate(:(1 / sqrt(c ^ 2 + (3 - w * s) ^ 2)), :s; build = Risch.expr_build, lift = identity)
+    @test occursin("sqrt(1 + ", string(F3)) && !occursin("/ sqrt(c ^ 2) +", string(F3))
 end
