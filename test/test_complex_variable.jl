@@ -2227,8 +2227,9 @@ end
         F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
         @test Risch.complex_answer_ok_signs(f, F, "x")
     end
-    @test string(Risch.risch_integrate(:(exp(atanh(x))), :x; build = Risch.expr_build, lift = identity,
-                                       domain = :complex)) == "asin(x) + -1 * sqrt(1 + -1 * x ^ 2)"
+    # (real-first answers it now, with step XL's exact σ = √(1 + x) √(1 - x²)/(√(1 - x) (1 + x)), 1 off the cuts)
+    F = Risch.risch_integrate(:(exp(atanh(x))), :x; build = Risch.expr_build, lift = identity, domain = :complex)
+    @test occursin("asin(x)", string(F)) && Risch.complex_answer_ok_signs(:(exp(atanh(x))), F, "x")
 end
 
 @testset "complex mode: exp(c acoth u) as σ ((u + 1)/(u - 1))^(c/2)" begin
@@ -2320,4 +2321,38 @@ end
         @test occursin("exp(", string(F)) && Risch.complex_answer_ok_signs(f, F, "x")
     end
     @test Risch.rewrite_trig_exp(:(x ^ 2 + 1), :x, Risch.expr_build, identity) === nothing
+end
+
+@testset "complex mode: step PB's and step CB's answers for every sign of the parameters" begin
+    # (step PB: R(x/s)^e back as the integrand's (A + B xⁿ)^e/|K|^e, and asin v as atan(v/√(1 - v²)) in real-first;
+    # step CB in real-first: the factor ∏ (c x)^r/(c^r x^r) · x^(m+1-n)/(xⁿ)^q, 1 for x, c > 0)
+    for f in (:(x * sqrt(a + c * x ^ 4)), :(1 / (x * (a + b * x ^ 4) ^ (1 / 4))), :(x ^ 3 * (a + b * x ^ 3) ^ (2 / 3)),
+              :(1 / sqrt((a - b * x ^ 4) / x ^ 2)), :(tan(x) / sqrt(a + b * cos(x) ^ 4)),
+              :((c * x) ^ (1 / 2) / (a - b * x ^ 2) ^ (3 / 4)), :((a + b * x ^ 2) ^ (4 / 3) / (c * x) ^ (29 / 3)),
+              :(x ^ (9 / 2) / (a * x ^ 2 + b * x ^ 5) ^ (1 / 2)),
+              :(x ^ 8 / (a - b * x ^ 4) ^ (1 / 4)), :((a + b * x ^ 3) ^ (2 / 3) / (x ^ 3 * (a * d - b * d * x ^ 3))))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+    # (real mode's step PB answer itself, with the integrand's radical: for every sign)
+    F = Risch.risch_integrate(:(x * sqrt(a + c * x ^ 4)), :x; build = Risch.expr_build, lift = identity)
+    @test occursin("sqrt(a + c * x ^ 4)", string(F)) && Risch.complex_answer_ok_signs(:(x * sqrt(a + c * x ^ 4)), F, "x")
+end
+
+@testset "complex mode: step MR's radicals as the integrand's own" begin
+    # (real-first: v^(1/q) of a radicand written with (sᵐ w)^e = s^(me) w^e, (N/D)^(p/q) = (N D^(q-1))^(p/q)/D^p, for
+    # s, D > 0 only, as W^α v^β, W = t D^p/s^(me) with the integrand's radical t)
+    for f in (:(exp(c * (a + b * x)) * sqrt(sech(a * c + b * c * x) ^ 2)), :(1 / (a - a * cosh(c + d * x)) ^ (1 / 2)),
+              :((sec(e + f * x) * sqrt(c - c * sec(e + f * x))) / (a + a * sec(e + f * x)) ^ (3 / 2)),
+              :((a * tanh(x) ^ 3) ^ (3 / 2)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+end
+
+@testset "complex mode: step XL's σ for every complex u in real-first" begin
+    # (exp(atanh u) = (1 + u)^(1/2) (1 - u)^(-1/2) exactly: σ = √(1 + u) √(1 - u²)/(√(1 - u) (1 + u)), not √(w²)/w)
+    f = :(sqrt(c - c / (a * x)) / (exp(acoth(a * x)) * x))
+    F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+    @test Risch.complex_answer_ok_signs(f, F, "x")
 end

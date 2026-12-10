@@ -174,6 +174,13 @@ function rewrite_exp_logs(f, x, build, lift; inline::Bool = false, complex::Bool
         isodd(numerator(Q(c))) || return r
         w = L === :atanh ? mk(bd, :+, one_t, mk(bd, :*, bd.lift(-1), u)) : p
         σ = mk(bd, :/, mk(bd, :sqrt, mk(bd, :^, w, bd.lift(2))), w)
+        # (in real-first, complex mode: σ from exp(atanh u) = (1 + u)^(1/2) (1 - u)^(-1/2), exact for every complex u,
+        # √(1 + u) √(1 - u²)/(√(1 - u) (1 + u)), ±1 and locally constant; √(w²)/w is the sign on the real line only)
+        if REAL_FIRST_CALL[]
+            m = mk(bd, :+, one_t, mk(bd, :*, bd.lift(-1), u))
+            σ = mk(bd, :/, mk(bd, :*, mk(bd, :sqrt, p), mk(bd, :sqrt, mk(bd, :+, one_t, mk(bd, :*, bd.lift(-1), mk(bd, :^, u, bd.lift(2)))))),
+                   mk(bd, :*, mk(bd, :sqrt, m), p))
+        end
         push!(odd, (string(σ), σ, cur_top[]))
         inline ? mk(bd, :*, σ, r) : r
     end

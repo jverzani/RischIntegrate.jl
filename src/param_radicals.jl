@@ -865,11 +865,9 @@ function integrate_param_binomial(f, x, rads; build = nothing, lift = nothing, v
                        QX([i == 0 ? Q(1) : i == n ? Q(σ) : Q(0) for i in 0:n])
     sK = case === :A ? sB : sA
     Rt = poly_term(bd, sK == 1 ? Ru : -Ru)
-    function radval(e)
-        Ke = case === :A ? mk(bd, :*, pw(cterm(bd, sB == 1 ? B : -B), e), pw(t, n * e)) :
-                           pw(cterm(bd, sA == 1 ? A : -A), e)
-        mk(bd, :*, Ke, isone(2e) ? mk(bd, :sqrt, Rt) : pw(Rt, e))
-    end
+    Kpow(e) = case === :A ? mk(bd, :*, pw(cterm(bd, sB == 1 ? B : -B), e), pw(t, n * e)) :
+                            pw(cterm(bd, sA == 1 ? A : -A), e)
+    radval(e) = mk(bd, :*, Kpow(e), isone(2e) ? mk(bd, :sqrt, Rt) : pw(Rt, e))
     xs = mk(bd, :*, t, bd.x)
     function walk(t0)
         if !safe_iscall(t0) || isempty(arguments(t0))
@@ -897,13 +895,38 @@ function integrate_param_binomial(f, x, rads; build = nothing, lift = nothing, v
     # s = |A/B|^(1/n) in the original parameters, then u = x/s, t = s (at once)
     sback = pw(cterm(bd, sg(A / B) == 1 ? A / B : -A / B), Q(1) // n)
     xback = mk(bd, :/, bd.x, sback)
+    # the answer's radicals R(u)^e as the integrand's own (A + B xⁿ)^e/|K|^e, and uᵐ as xᵐ/sᵐ, the identities the
+    # integrand in u was written with: then the answer holds by an identity for every sign of the parameters, not
+    # only for the signs at their values (with R((x/s))^e, F′ = -f off the real line for a, c < 0 in ∫ x √(a + c x⁴),
+    # and F′ = i f with x^(1/2) beside (s u)^(1/2) = s^(1/2) u^(1/2) for s imaginary: complex mode's sign patterns)
+    Rel, xel = frac(sK == 1 ? Ru : -Ru), frac(QX(Q[0, 1]))
+    radt(u, e) = isone(2e) ? mk(bd, :sqrt, u) : pw(u, e)
     function back(t0)
         if !safe_iscall(t0) || isempty(arguments(t0))
             string(t0) == xk && return xback
             string(t0) == tk && return sback
             return t0
         end
-        term_rebuild(bd, t0, Any[back(a) for a in arguments(t0)])
+        rp = radical_parts(t0)
+        if rp !== nothing && !isinteger(rp[1])
+            e, u = rp
+            re = radicand_element(u, xk)
+            re == Rel && return mk(bd, :/, radt(ut0, e), back(Kpow(e)))
+            re == xel && return mk(bd, :/, radt(bd.x, e), pw(sback, e))
+        end
+        # asin v with 1 - v² = R(u) (in real-first): atan(v/√(1 - v²)), whose radical the map above takes; asin's
+        # derivative 1/√(1 - v²) is a radical of its own, the integrand's only for the signs at the parameter values (as
+        # in step PR: ∫ 1/√((a - b x⁴)/x²) had F′ = -f for a, b < 0)
+        args = arguments(t0)
+        if REAL_FIRST_CALL[] && opname(operation(t0)) in (:asin, :acos) && length(args) == 1
+            v = args[1]
+            r1 = mk(bd, :+, bd.lift(1), mk(bd, :*, bd.lift(-1), mk(bd, :^, v, bd.lift(2))))
+            if radicand_element(r1, xk) == Rel
+                at = mk(bd, :atan, mk(bd, :/, back(v), back(mk(bd, :sqrt, r1))))
+                return opname(operation(t0)) === :asin ? at : mk(bd, :*, bd.lift(-1), at)   # (acos v = π/2 - asin v)
+            end
+        end
+        term_rebuild(bd, t0, Any[back(a) for a in args])
     end
     back(G)
 end

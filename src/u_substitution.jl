@@ -521,6 +521,7 @@ function integrate_monomial_power_subst(f, x; build = nothing, lift = nothing, v
     end
     m = Q(0)
     consts, others = Any[], Any[]
+    cxs = Any[]                                         # ((c x)^r, c^r x^r) for c ≠ 1
     for (t, e) in product_factors!(Any[], f, 1)
         base, r = t, Q(e)
         if isnode(t) && opname(operation(t)) === :^ && length(arguments(t)) == 2 && leaf_rational(arguments(t)[2]) !== nothing
@@ -532,7 +533,10 @@ function integrate_monomial_power_subst(f, x; build = nothing, lift = nothing, v
             push!(consts, e == 1 ? t : mk(bd, :^, t, bd.lift(e)))
         elseif (c = cx(base)) !== nothing
             m += r
-            string(c) == "1" || push!(consts, mk(bd, :^, c, bd.lift(r)))
+            if string(c) != "1"
+                push!(consts, mk(bd, :^, c, bd.lift(r)))
+                push!(cxs, (e == 1 ? t : mk(bd, :^, t, bd.lift(e)), mk(bd, :*, mk(bd, :^, c, bd.lift(r)), mk(bd, :^, bd.x, bd.lift(r)))))
+            end
         else
             push!(others, e == 1 ? t : mk(bd, :^, t, bd.lift(e)))
         end
@@ -593,7 +597,25 @@ function integrate_monomial_power_subst(f, x; build = nothing, lift = nothing, v
         mk(bd, :*, e == Q(1) // 2 ? mk(bd, :sqrt, Rr) : mk(bd, :^, Rr, bd.lift(e)), xp)
     end
     back(t) = realroots(back0(t))
-    subst_answer(G, back, bd)
+    # in real-first (complex mode), the factor P = ∏ (c x)^r/(c^r x^r) · x^(m+1-n)/(xⁿ)^q, locally constant and 1 for
+    # x, c > 0, that makes F = P G(xⁿ) an antiderivative off the positive axis too: (c x)^r = c^r x^r and
+    # x^(m+1-n) = u^q hold there only (√(c x)/(a - b x²)^(3/4): F′ = ±i f for Re x < 0 without it)
+    G isa IntegralWithRootSums && return subst_answer(G, back, bd)
+    F = back(G)
+    if REAL_FIRST_CALL[]
+        pn = Any[t for (t, _) in cxs]
+        pd = Any[s for (_, s) in cxs]
+        e1 = m + 1 - n
+        iszero(e1) || push!(pn, mk(bd, :^, bd.x, bd.lift(e1)))
+        iszero(q) || push!(pd, mk(bd, :^, xn, bd.lift(q)))
+        if !isempty(pd)
+            prd(v) = isempty(v) ? bd.lift(1) : length(v) == 1 ? v[1] : mk(bd, :*, v...)
+            # (through realroots like the answer: its (xⁿ)^q = x^(nq) for an integer n q is the branch the answer's
+            # radicals took, and P is then 1 for an integer m; x⁸/(a - b x⁴)^(1/4) was refused with P unreduced)
+            F = mk(bd, :*, realroots(mk(bd, :/, prd(pn), prd(pd))), F)
+        end
+    end
+    F
 end
 
 # ---------------------------------------------------------------------------

@@ -66,6 +66,9 @@ CallState() = CallState(false, false, false, false, 0, false, false, 0, 0, false
 
 const CALL_STATE = Base.ScopedValues.ScopedValue{Union{Nothing,CallState}}(nothing)
 const CALL_DOMAIN = Base.ScopedValues.ScopedValue{Union{Nothing,Symbol}}(nothing)
+# real mode called by complex mode's real-first (complex_output.jl): steps whose rewrites hold for x > 0 or for the
+# signs of the parameters at their values write the locally constant factor that makes them hold off the real line
+const REAL_FIRST_CALL = Base.ScopedValues.ScopedValue{Bool}(false)
 const DIRECT_STATE = CallState()                         # outside any risch_integrate call
 @inline call_state() = (s = CALL_STATE[]; s === nothing ? DIRECT_STATE : s)
 # run g() with a fresh state, unless a call is already in progress
