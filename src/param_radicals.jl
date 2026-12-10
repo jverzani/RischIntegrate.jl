@@ -250,10 +250,11 @@ function integrate_param_radicals(f, x, rads; build = nothing, lift = nothing, v
     # the answer's radicals R(u)^e as the integrand's own u₀^e/κ^e (u₀ = κ R(u)): then G is an antiderivative by an
     # identity in ℚ(a, …, s, κ^e)(x, u₀^e), for every sign of κ. Written with R((x - h)/s)^e it held only where κ > 0
     # (s, √κ imaginary otherwise: ∫ x/√(a x² + b x + c)³ had derivative -f for b² > 4ac, SymPy #7147). Only when s or √κ
-    # is an opaque square root, and (2026-12-10) also with s and √κ in the parameter field: R(u)^e = u₀^e/κ^e there
-    # wherever κ > 0 (κ = σ², real parameters), and the answer keeps the integrand's radicand, √((y - x)² + h²), not
-    # √(1 + ((x - y)/h)²), which a caller's simplifier could not take back without h > 0 (SymJIntegrate, SymPy #10211)
-    map_rads = true
+    # is an opaque square root, and (2026-12-10) also for √κ = σ with a parameter: R(u)^e = u₀^e/κ^e there wherever
+    # κ > 0 (real parameters), and the answer keeps the integrand's radicand, √((y - x)² + h²), not √(1 + ((x - y)/h)²),
+    # which a caller's simplifier could not take back without h > 0 (SymJIntegrate, SymPy #10211). Not for a rational
+    # σ: later steps take the parameter-free radical (step AS's √(1 - u²) for √(1 - c²(x/c)²), κ = 1)
+    map_rads = s isa Tuple || σ === nothing || crational(σ) === nothing
     asin_atan = map_rads && σ === nothing && !(crational(κ) !== nothing ? crational(κ) > 0 : oracle_sign(κ, T.consts) == 1)
     function walk_back(t)
         safe_iscall(t) || return string(t) == xk ? back : t
