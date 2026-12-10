@@ -2329,7 +2329,8 @@ end
     for f in (:(x * sqrt(a + c * x ^ 4)), :(1 / (x * (a + b * x ^ 4) ^ (1 / 4))), :(x ^ 3 * (a + b * x ^ 3) ^ (2 / 3)),
               :(1 / sqrt((a - b * x ^ 4) / x ^ 2)), :(tan(x) / sqrt(a + b * cos(x) ^ 4)),
               :((c * x) ^ (1 / 2) / (a - b * x ^ 2) ^ (3 / 4)), :((a + b * x ^ 2) ^ (4 / 3) / (c * x) ^ (29 / 3)),
-              :(x ^ (9 / 2) / (a * x ^ 2 + b * x ^ 5) ^ (1 / 2)))
+              :(x ^ (9 / 2) / (a * x ^ 2 + b * x ^ 5) ^ (1 / 2)),
+              :(x ^ 8 / (a - b * x ^ 4) ^ (1 / 4)), :((a + b * x ^ 3) ^ (2 / 3) / (x ^ 3 * (a * d - b * d * x ^ 3))))
         F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
         @test Risch.complex_answer_ok_signs(f, F, "x")
     end

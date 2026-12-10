@@ -610,7 +610,9 @@ function integrate_monomial_power_subst(f, x; build = nothing, lift = nothing, v
         iszero(q) || push!(pd, mk(bd, :^, xn, bd.lift(q)))
         if !isempty(pd)
             prd(v) = isempty(v) ? bd.lift(1) : length(v) == 1 ? v[1] : mk(bd, :*, v...)
-            F = mk(bd, :*, mk(bd, :/, prd(pn), prd(pd)), F)
+            # (through realroots like the answer: its (xⁿ)^q = x^(nq) for an integer n q is the branch the answer's
+            # radicals took, and P is then 1 for an integer m; x⁸/(a - b x⁴)^(1/4) was refused with P unreduced)
+            F = mk(bd, :*, realroots(mk(bd, :/, prd(pn), prd(pd))), F)
         end
     end
     F
