@@ -176,12 +176,14 @@ function integrate_param_radicals(f, x, rads; build = nothing, lift = nothing, v
     Rt = frac_term(b0, Ru)
     function κpow(e)                                    # κ^e as a term
         k = 2 * e
-        # κ^(k/2) = |σ|^k: for odd k, |σ| = √(σ²) (the sign of σ depends on the order of the parameters)
+        # κ^(k/2) = |σ|^k: for odd k, |σ| = √(σ²) (the sign of σ depends on the order of the parameters), or ±σ when
+        # the caller's sign oracle (step SO) knows the sign: h³, not (h²)^(3/2), for h > 0
         κe = if σ !== nothing && isone(denominator(k))
             kk = Int(numerator(k))
             sr = crational(σ)
-            aσ = sr !== nothing ? cterm(b0, abs(sr)) : iseven(kk) ? cterm(b0, σ) :
-                 mk(b0, :sqrt, mk(b0, :^, cterm(b0, σ), b0.lift(2)))
+            sg = (sr === nothing && isodd(kk)) ? oracle_sign(σ, T.consts) : nothing
+            aσ = sr !== nothing ? cterm(b0, abs(sr)) : (iseven(kk) || sg == 1) ? cterm(b0, σ) :
+                 sg == -1 ? cterm(b0, -σ) : mk(b0, :sqrt, mk(b0, :^, cterm(b0, σ), b0.lift(2)))
             kk == 1 ? aσ : mk(b0, :^, aσ, b0.lift(kk))
         elseif isone(denominator(k))
             # (√κ as in s = √(D/A), not κ^(1/2): the two would be independent constants of the tower, and
@@ -248,9 +250,10 @@ function integrate_param_radicals(f, x, rads; build = nothing, lift = nothing, v
     # the answer's radicals R(u)^e as the integrand's own u₀^e/κ^e (u₀ = κ R(u)): then G is an antiderivative by an
     # identity in ℚ(a, …, s, κ^e)(x, u₀^e), for every sign of κ. Written with R((x - h)/s)^e it held only where κ > 0
     # (s, √κ imaginary otherwise: ∫ x/√(a x² + b x + c)³ had derivative -f for b² > 4ac, SymPy #7147). Only when s or √κ
-    # is an opaque square root: with s and √κ in the parameter field the answer's R(u)^e is right where the radicand is
-    # positive, and later steps take the parameter-free radical (step AS's √(1 - u²) for √(1 - c²(x/c)²))
-    map_rads = s isa Tuple || σ === nothing
+    # is an opaque square root, and (2026-12-10) also with s and √κ in the parameter field: R(u)^e = u₀^e/κ^e there
+    # wherever κ > 0 (κ = σ², real parameters), and the answer keeps the integrand's radicand, √((y - x)² + h²), not
+    # √(1 + ((x - y)/h)²), which a caller's simplifier could not take back without h > 0 (SymJIntegrate, SymPy #10211)
+    map_rads = true
     asin_atan = map_rads && σ === nothing && !(crational(κ) !== nothing ? crational(κ) > 0 : oracle_sign(κ, T.consts) == 1)
     function walk_back(t)
         safe_iscall(t) || return string(t) == xk ? back : t

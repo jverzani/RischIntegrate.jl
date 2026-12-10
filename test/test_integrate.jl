@@ -5470,3 +5470,14 @@ end
     F = fn(Risch.risch_integrate(:(x * sin(x) / (1 + cos(x) ^ 2)), :x; build = build, lift = identity))
     @test isapprox(ev(F, π) - ev(F, 0.0), π ^ 2 / 4; rtol = 1e-10)
 end
+
+@testset "step PR: the answer in the integrand's own radicand; ±σ for odd powers of √(σ²) from the sign oracle" begin
+    # (SymPy #10211 through SymJIntegrate: √(1 + ((x - y)/h)²) needed h > 0 to simplify; and h³ for (h²)^(3/2), h > 0)
+    f = :(1 / sqrt((y - x) ^ 2 + h ^ 2) ^ 3)
+    F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity)
+    @test occursin("sqrt((y - x) ^ 2 + h ^ 2)", string(F)) && !occursin("sqrt(1 +", string(F))
+    Fp = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, sign = p -> 1)
+    @test !occursin("sqrt(h ^ 2)", string(Fp)) && occursin("sqrt((y - x) ^ 2 + h ^ 2)", string(Fp))
+    F2 = Risch.risch_integrate(:(sqrt(a ^ 2 - x ^ 2)), :x; build = Risch.expr_build, lift = identity)
+    @test occursin("sqrt(a ^ 2 - x ^ 2)", string(F2))
+end
