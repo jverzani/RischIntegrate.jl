@@ -2378,3 +2378,15 @@ end
         @test Risch.complex_answer_ok_signs(f, F, "x")
     end
 end
+
+@testset "complex mode: the answer check retries a failing point in BigFloat" begin
+    # (exact answers whose coefficients cancel: 1/(1 + a)³ at a = -1.07, and (c + d x)^(5/2)/(x⁴ (a + b x)^(5/2)),
+    # which lost about 10⁻⁵ in Float64 at every step size)
+    for f in (:(1 / (exp(3 * atanh(a + b * x)) * x ^ 3)), :((c + d * x) ^ (5 / 2) / (x ^ 4 * (a + b * x) ^ (5 / 2))))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+    # (a wrong answer is still refused: off by O(1) at any precision)
+    @test !Risch.complex_answer_ok(:(sqrt(1 + x ^ 2)), :(x * sqrt(1 + x ^ 2) / 2), "x")
+    @test !Risch.complex_answer_ok(:(1 / (a + x)), :(log(a + 2x)), "x")
+end

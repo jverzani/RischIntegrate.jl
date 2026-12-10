@@ -61,6 +61,44 @@ function complex_check_value(t, xk::String, z)
     term_value(t, xk, z)
 end
 
+# t at x = z in Complex{BigFloat} (the point retried when the Float64 difference fails: answers whose coefficients
+# cancel heavily, 1/(1 + a)³ at a = -1.07 in ∫ 1/(exp(3 atanh(a + b x)) x³)); the special functions of
+# complex_check_fn have no BigFloat methods and throw, as does any other function without one
+function complex_check_big(t, xk::String, z::Complex{BigFloat}, pv)
+    if safe_iscall(t) && !isempty(arguments(t))
+        vs = Complex{BigFloat}[complex_check_big(s, xk, z, pv) for s in arguments(t)]
+        complex_check_fn(opname(operation(t))) === nothing || throw(RischError("no BigFloat method"))
+        return Complex{BigFloat}(op_function(t)(vs...))
+    end
+    s = string(t)
+    s == xk && return z
+    is_e_const(t) && return Complex{BigFloat}(big(ℯ))
+    s in ("pi", "π") && return Complex{BigFloat}(big(π))
+    is_imag_unit(t) && return Complex{BigFloat}(0, 1)
+    r = leaf_rational(t)
+    r === nothing || return Complex{BigFloat}(big(numerator(r)) / big(denominator(r)))
+    g = leaf_gaussian(t)
+    g === nothing || return Complex{BigFloat}(big(real(g)), big(imag(g)))
+    haskey(pv, s) && return Complex{BigFloat}(pv[s])
+    throw(RischError("cannot evaluate the leaf $t numerically"))
+end
+# F′ = f at z in 256-bit arithmetic: the central difference with h = 10⁻³⁰ (error O(h²), roundoff 10⁻⁴⁷)
+function complex_check_big_ok(f, F, xk::String, z, pv)
+    F isa ComplexIntegralWithRootSums && return false
+    try
+        setprecision(BigFloat, 256) do
+            zb = Complex{BigFloat}(z)
+            h = big(10.0)^-30
+            fv = complex_check_big(f, xk, zb, pv)
+            d = (complex_check_big(F, xk, zb + h, pv) - complex_check_big(F, xk, zb - h, pv)) / (2h)
+            isfinite(fv) && isfinite(d) && abs(d - fv) <= big(10.0)^-15 * max(1, abs(fv))
+        end
+    catch err
+        (err isa InterruptException || err isa TimedOut) && rethrow()
+        false
+    end
+end
+
 # the parameters of f (leaves other than x and constants), each at a generic real value (times the sign signs[k] of
 # the k-th parameter, when given)
 function complex_check_params(f, xk::String; signs = nothing)
@@ -97,7 +135,8 @@ function complex_answer_ok(f, F, xk::String; signs = nothing, points = COMPLEX_C
                 # (else the five-point difference with h = 10⁻³, error O(h⁴), roundoff a hundredth of the above: an
                 # answer with large cancelling coefficients, (c + d x)^(5/2)/(x⁴ (a + b x)^(5/2)), was 2·10⁻⁵ off
                 # with h = 10⁻⁵; a wrong answer is off by O(1) with either)
-                abs(d1 - fv) <= 1e-5 * sc || abs((8 * (val(z + 1e-3) - val(z - 1e-3)) - (val(z + 2e-3) - val(z - 2e-3))) / 12e-3 - fv) <= 1e-5 * sc
+                abs(d1 - fv) <= 1e-5 * sc || abs((8 * (val(z + 1e-3) - val(z - 1e-3)) - (val(z + 2e-3) - val(z - 2e-3))) / 12e-3 - fv) <= 1e-5 * sc ||
+                    complex_check_big_ok(f, F, xk, z, pv)   # (else in BigFloat: a wrong answer is off by O(1) there too)
             catch err
                 (err isa InterruptException || err isa TimedOut) && rethrow()
                 continue
