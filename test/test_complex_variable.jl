@@ -2356,3 +2356,25 @@ end
     F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     @test Risch.complex_answer_ok_signs(f, F, "x")
 end
+
+@testset "complex mode: the biquadratic step's √(-ab) written back as -i √a √b" begin
+    # (step NP took √(ab), ab ≤ 0 on ℝ, as i √(-ab); the answer's √(-ab) and its sign √(-ab)/s held on ℝ only)
+    for f in (:((1 + x) * sqrt(1 - x ^ 2) / (x ^ 2 * sqrt(1 - 1 / x ^ 2))),
+              :((exp(3 * acoth(a * x)) * sqrt(c - a ^ 2 * c * x ^ 2)) / x ^ 3),
+              :(exp(acoth(a * x)) / (c - a ^ 2 * c * x ^ 2) ^ (5 / 2)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+    # (real mode: √a √b in the answer, not the merged radical)
+    F = Risch.risch_integrate(:((1 + x) * sqrt(1 - x ^ 2) / (x ^ 2 * sqrt(1 - 1 / x ^ 2))), :x;
+                              build = Risch.expr_build, lift = identity)
+    @test occursin("sqrt(1 - x ^ 2) * sqrt(1 - 1 / x ^ 2)", string(F))
+end
+
+@testset "complex mode: step NP's √(-u) written back as -i √u in real-first" begin
+    # (u ≤ 0 on ℝ: i √(-u) = √u on ℝ only; F is algebraic in √(-u), so √(-u) ↦ -i √u holds for every complex x)
+    for f in (:(sqrt(-1 - 4 * x ^ 2)), :(sqrt(-1 - coth(x) ^ 2)), :((-1 - cot(x) ^ 2) ^ (3 / 2)), :(sqrt(-1 - csc(x) ^ 2)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+end
