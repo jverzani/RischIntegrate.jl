@@ -2390,3 +2390,11 @@ end
     @test !Risch.complex_answer_ok(:(sqrt(1 + x ^ 2)), :(x * sqrt(1 + x ^ 2) / 2), "x")
     @test !Risch.complex_answer_ok(:(1 / (a + x)), :(log(a + 2x)), "x")
 end
+
+@testset "complex mode: a Gaussian with a non-real linear or constant coefficient" begin
+    # (e^(-x² + i x) = e^(-1/4) e^(-(x - i/2)²): NotElementary before, the erf term was admitted for real B, C₀ only)
+    for f in (:(exp(-x ^ 2 + im * x)), :(x * exp(-x ^ 2 + im * x)), :(exp(-a * x ^ 2 + im * b * x)), :(exp(x ^ 2 + im * x)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+end
