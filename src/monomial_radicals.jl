@@ -34,6 +34,13 @@ function integrate_monomial_radicals(f, x; build = nothing, lift = nothing, veri
     end
     r = mr_direct(f, x; build = build, lift = lift, verify = verify)
     r === nothing || return r
+    # (i as an opaque constant, as √(-1) is: over ℚ(i) the radicand a + i a s of s = tan x has non-real coefficients
+    # and is refused, where √(a + √(-1) a tan x) took 3 s; complex mode's real-first passes i as im, and the route left
+    # was step IP's, minutes; cot(c + d x)⁴ (a + i a tan(c + d x))^(3/2) (A + B tan(c + d x)), sample 1857)
+    if has_imag_leaf(f)
+        r = mr_direct(f, x; build = build, lift = lift, verify = verify, opaque_i = true)
+        r === nothing || return r
+    end
     # radicands invariant under Bioche's involutions about π/4 (sin 2x = cos 2y): f(y + π/4), then y = x - π/4
     has_trig(t) = isnode(t) && (opname(operation(t)) in (:sin, :cos, :tan, :cot, :sec, :csc) || any(has_trig, arguments(t)))
     has_trig(f) || return nothing
@@ -61,7 +68,7 @@ function integrate_monomial_radicals(f, x; build = nothing, lift = nothing, veri
     shift(r, mk(bd, :*, bd.lift(-1), q4))
 end
 
-function mr_direct(f, x; build = nothing, lift = nothing, verify::Bool = true)
+function mr_direct(f, x; build = nothing, lift = nothing, verify::Bool = true, opaque_i::Bool = false)
     @nospecialize f x
     xk = string(x)
     radt = Dict{String,Any}()                           # radical subterms with a non-rational radicand
@@ -82,6 +89,7 @@ function mr_direct(f, x; build = nothing, lift = nothing, verify::Bool = true)
         haskey(radt, string(t)) && (Us[string(t)] = parse_tower(radical_parts(t)[2], T); return sym_const(T, t))
         rp = isnode(t) ? radical_parts(t) : nothing     # a constant radical (√2 from a shift): opaque
         (rp !== nothing && !depends_on(rp[2], xk)) && return sym_const(T, t)
+        (opaque_i && !isnode(t) && is_imag_unit(t)) && return sym_const(T, t)
         nothing
     end
     T, el = try
