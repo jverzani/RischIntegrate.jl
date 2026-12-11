@@ -660,6 +660,11 @@ function integrate_radical(f, x, rads; build = nothing, lift = nothing, verify::
             continue
         end
         w, m = radicand_power(ue)
+        # (not for a square root of a w with a repeated factor: step SQ takes u as it is, √(x⁶) = x³ (√(x⁶)/x³); with
+        # w = x² the Euler substitution t = √(x²) + x is 0 where √(x²) = -x, and ∫ √(x⁶)/(x (1 - x⁴)) was wrong for
+        # x < 0; 2026-12-11, Rubi 1.3.2 #519)
+        (m > 1 && denominator(e * m) == 2 &&
+         any(((_, k),) -> k >= 2, vcat(squarefree(w.num), squarefree(w.den)))) && ((w, m) = (ue, 1))
         m > 1 && (pmap[ue] = (w, m))
         i = findfirst(g -> g[1] == w, groups)
         i === nothing && (push!(groups, Any[w, m > 1 ? frac_term(b0, w) : ut, 1]); i = length(groups))
