@@ -97,9 +97,23 @@ end
     # (x acot(eˣ) since 2026-12-08: real mode's polylogarithm answer, as a ComplexSpecialTerm)
     F = Risch.risch_integrate(:(x*acot(exp(x))), :x; build = Risch.expr_build, lift = identity, domain = :complex)
     @test F isa Risch.ComplexIntegralWithRootSums && dok(F, :(x*acot(exp(x))), :x)
-    for f in (:(exp(atan(x))*sqrt(x+2)), :(exp(atan(x))/sqrt(1+x^2)), :(asec(x)^2))
+    # (asec(x)² since 2026-12-11: real mode's Cl₂ parts as holomorphic continuations)
+    @test dok(Risch.risch_integrate(:(asec(x)^2), :x; build = Risch.expr_build, lift = identity, domain = :complex),
+              :(asec(x)^2), :x)
+    @test_throws Risch.RischNotImplemented Risch.risch_integrate(
+        :(exp(atan(x))*sqrt(x+2)), :x; build = Risch.expr_build, lift = identity, domain = :complex)
+    # (eᵃᵗᵃⁿ⁽ˣ⁾/√(1+x²) since 2026-12-11: real mode's Re/Im ₂F₁ parts as holomorphic continuations; a ₂F₁ answer,
+    # so only with HYP_ANSWERS, which the suite turns off)
+    hyp = Risch.HYP_ANSWERS[]
+    try
+        f = :(exp(atan(x))/sqrt(1+x^2))
+        Risch.HYP_ANSWERS[] = true
+        @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
+        Risch.HYP_ANSWERS[] = false
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+    finally
+        Risch.HYP_ANSWERS[] = hyp
     end
     f = :(1/(x^3+x+1)+acot(exp(a*x))/exp(a*x))
     F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
@@ -156,9 +170,22 @@ end
     # (atan(x) asin(x) since 2026-12-08: real mode's answer with polylogarithms, as a ComplexSpecialTerm)
     @test dok(Risch.risch_integrate(:(atan(x)*asin(x)), :x; build = Risch.expr_build, lift = identity,
                                     domain = :complex), :(atan(x)*asin(x)), :x)
-    for f in (:(atan(x)^4), :(1/atan(x)), :(exp(atan(x))))
+    # (atan(x)⁴ since 2026-12-11: real mode's polylogarithm answer, its real parts as holomorphic continuations)
+    @test dok(Risch.risch_integrate(:(atan(x)^4), :x; build = Risch.expr_build, lift = identity, domain = :complex),
+              :(atan(x)^4), :x)
+    @test_throws Risch.RischNotImplemented Risch.risch_integrate(
+        :(1/atan(x)), :x; build = Risch.expr_build, lift = identity, domain = :complex)
+    # (eᵃᵗᵃⁿ⁽ˣ⁾ since 2026-12-11, a ₂F₁ answer: only with HYP_ANSWERS, which the suite turns off)
+    hyp = Risch.HYP_ANSWERS[]
+    try
+        Risch.HYP_ANSWERS[] = true
+        @test dok(Risch.risch_integrate(:(exp(atan(x))), :x; build = Risch.expr_build, lift = identity, domain = :complex),
+                  :(exp(atan(x))), :x)
+        Risch.HYP_ANSWERS[] = false
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
-            f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+            :(exp(atan(x))), :x; build = Risch.expr_build, lift = identity, domain = :complex)
+    finally
+        Risch.HYP_ANSWERS[] = hyp
     end
     f = :(1/(x^3+x+1) + x*atan(x))
     F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
@@ -510,7 +537,10 @@ end
     @test Risch.risch_integrate(:(x^2), :x; build = Risch.expr_build, lift = identity,
                                 domain = :complex, verify = false) isa Expr
     @test (@integrate(x^2, x, domain = :complex)) isa Expr
-    @test_throws Risch.NotElementary @integrate(x * tan(x), x, domain = :complex)
+    @test_throws Risch.NotElementary @integrate(tan(x) / x, x, domain = :complex)
+    # (x tan(x) since 2026-12-11: real mode's Cl₂ answer, its real part as a holomorphic continuation)
+    @test dok(Risch.risch_integrate(:(x * tan(x)), :x; build = Risch.expr_build, lift = identity, domain = :complex),
+              :(x * tan(x)), :x)
     @test_throws Risch.RischNotImplemented @integrate(cbrt(x), x, domain = :complex)
     # (i in the integrand: the user opted into a complex variable)
     @test dok(Risch.risch_integrate(:(im * x), :x; build = Risch.expr_build, lift = identity, domain = :complex),
@@ -539,11 +569,15 @@ end
 end
 
 @testset "integration domain policy" begin
+    # (a probe the two domains answer differently: real mode settles it (an elliptic integral: a ₂F₁ answer, or
+    # NotElementary without HYP_ANSWERS), complex mode refuses it; atan(x)² until 2026-12-11, when complex mode began
+    # answering it)
+    probe = :(x / (sqrt(1 + x) * sqrt(1 - x + x^2)))
     @test Risch.CALL_DOMAIN[] === nothing
     @test_throws ArgumentError Risch.risch_integrate(:x, :x; domain = nothing)
     Base.ScopedValues.with(Risch.CALL_DOMAIN => :complex) do
         @test Risch.integration_domain(nothing) === :complex
-        @test_throws Risch.RischNotImplemented Risch.risch_integrate(:(atan(x)^2), :x)
+        @test_throws Risch.RischNotImplemented Risch.risch_integrate(probe, :x)
         @test_throws Risch.RischNotImplemented Risch.integrate(1, (:x, 0, 1))
         @test_throws Risch.RischNotImplemented Risch.integrate_expr(:x, (:x, 0, 1))
         @test_throws ArgumentError Risch.risch_integrate(:x, :x; domain = :real)
@@ -569,7 +603,7 @@ end
     function nested_build(op, args...)
         if isempty(observed)
             push!(observed, Risch.CALL_DOMAIN[])
-            @test_throws Risch.RischNotImplemented Risch.risch_integrate(:(atan(x)^2), :x)
+            @test_throws Risch.RischNotImplemented Risch.risch_integrate(probe, :x)
             @test_throws ArgumentError Risch.risch_integrate(:x, :x; domain = :real)
         end
         Risch.expr_build(op, args...)
@@ -581,9 +615,10 @@ end
         @test Risch.risch_integrate(:(sin(x)), :x; build = Risch.expr_build, lift = identity) isa Expr
     end
     work(domain) = try
-        Risch.risch_integrate(:(atan(x)^2), :x; build = Risch.expr_build, lift = identity, domain = domain)
+        Risch.risch_integrate(probe, :x; build = Risch.expr_build, lift = identity, domain = domain)
         :accepted
     catch err
+        err isa Risch.NotElementary && return :accepted     # (real mode settles it: ₂F₁ answer or NotElementary by HYP_ANSWERS)
         err isa Risch.RischNotImplemented || rethrow()
         :refused
     end
@@ -2430,7 +2465,13 @@ end
               :(exp(-2 * atan(a * x))), :(exp(acsc(a * x)) / x),
               # (Im Li₂ with u/√(u²) sign factors, which pass at a < 0 < b with the complex zero only)
               :(x / (a + b / exp(x) + c * exp(x))))
-        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        hyp = Risch.HYP_ANSWERS[]
+        Risch.HYP_ANSWERS[] = true      # (the ₂F₁ answers; the suite turns HYP_ANSWERS off)
+        F = try
+            Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        finally
+            Risch.HYP_ANSWERS[] = hyp
+        end
         @test dok(F, f, :x)
         @test !any(n -> occursin(string(n), string(F)), Risch.REAL_PART_OPS)
     end
