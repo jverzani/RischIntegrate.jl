@@ -94,28 +94,29 @@ function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = fa
             fallback || return nothing
         end
         # (a holomorphic antiderivative for every real value of the parameters: at each sign pattern)
-        if !complex_answer_ok_signs(fe, F, string(xs))
-            # (real mode's √(A/B²) is √A/|B| on the real line, from √(1 - 1/x²) for asec and acsc: √A/B is
-            # holomorphic, and the answer of ∫ x⁶ asec(x)/(x² - 1)^(5/2) for every complex x; 2026-12-11)
-            # (or F times the locally constant κ = √A/(B √(A/B²)) = ±1, where the inverse function's own radical is
-            # √(1 - 1/x²) and the integrand's √(x² - 1): ∫ (x² - 1)^(5/2) acsc(x)/x³, F′ = -f for Re x < 0, as
-            # Rubi writes x √(1 - 1/x²)/√(x² - 1))
-            G = split_square_denominators(F)
-            G === F && return nothing
-            if !complex_answer_ok_signs(fe, G, string(xs))
-                κs = square_denominator_factors(F)
-                length(κs) == 1 || return nothing
-                G = :($(κs[1]) * $F)
-                complex_answer_ok_signs(fe, G, string(xs)) || return nothing
-            end
-            F = G
-        end
         # (a complex zero in each branch-cut argument with a parameter, as the complex routes write it: √(a + 0im)
         # evaluates at a < 0 where √a throws; unless the answer then fails the check, where the integrand has the same
         # power of a negated parameter: Julia's -(b + 0im) is -b - 0.0im, below the cut, and the answer's (-b + 0im)
         # takes the other side, 2026-12-08: ∫ (8C + (-b)^(2/3) C x²)/(b x³ - 8) was refused)
-        Z = complex_zero_args(F, string(xs))
-        complex_answer_ok_signs(fe, Z, string(xs)) ? Z : F
+        xk = string(xs)
+        ok(G) = complex_answer_ok_signs(fe, G, xk)
+        Z = complex_zero_args(F, xk)
+        ok(F) && return ok(Z) ? Z : F
+        # (the complex zero alone where F fails, at a < 0 say: real mode's u/√(u²) sign factors of a parameter
+        # expression; 2026-12-11, ∫ x/(a + b e^(-x) + c eˣ) failed at a < 0 < b only without it)
+        ok(Z) && return Z
+        # (real mode's √(A/B²) is √A/|B| on the real line, from √(1 - 1/x²) for asec and acsc: √A/B is
+        # holomorphic, and the answer of ∫ x⁶ asec(x)/(x² - 1)^(5/2) for every complex x; 2026-12-11)
+        # (or F times the locally constant κ = √A/(B √(A/B²)) = ±1, where the inverse function's own radical is
+        # √(1 - 1/x²) and the integrand's √(x² - 1): ∫ (x² - 1)^(5/2) acsc(x)/x³, F′ = -f for Re x < 0, as
+        # Rubi writes x √(1 - 1/x²)/√(x² - 1))
+        G = split_square_denominators(F)
+        G === F && return nothing
+        ok(G) && return G
+        κs = square_denominator_factors(F)
+        length(κs) == 1 || return nothing
+        G = :($(κs[1]) * $F)
+        ok(G) ? G : nothing
     catch err
         # (any failure of real mode is no answer here, a DivideError for log(x - x) too: the complex routes go on)
         (err isa InterruptException || err isa TimedOut) && rethrow()

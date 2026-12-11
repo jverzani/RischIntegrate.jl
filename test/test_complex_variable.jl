@@ -2427,7 +2427,9 @@ end
     end
     # (asin, acos, acsc with Cl₂; atan(x) log(x)/x with Im Li₂ and Im Li₃; exp(-2 atan(a x)) with Re ₂F₁)
     for f in (:(asin(a * x) / x), :(acos(c * exp(a + b * x))), :(acsc(a * x ^ n) / x), :(atan(x) * log(x) / x),
-              :(exp(-2 * atan(a * x))), :(exp(acsc(a * x)) / x))
+              :(exp(-2 * atan(a * x))), :(exp(acsc(a * x)) / x),
+              # (Im Li₂ with u/√(u²) sign factors, which pass at a < 0 < b with the complex zero only)
+              :(x / (a + b / exp(x) + c * exp(x))))
         F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
         @test dok(F, f, :x)
         @test !any(n -> occursin(string(n), string(F)), Risch.REAL_PART_OPS)
