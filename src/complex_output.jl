@@ -105,6 +105,11 @@ function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = fa
         # (the complex zero alone where F fails, at a < 0 say: real mode's u/√(u²) sign factors of a parameter
         # expression; 2026-12-11, ∫ x/(a + b e^(-x) + c eˣ) failed at a < 0 < b only without it)
         ok(Z) && return Z
+        # (or with the integrand's own logarithms and radicals, where real mode rewrote them as they hold on part of
+        # the real line only, integrand_form_candidates below; 2026-12-11, group 2 of the real-vs-complex gap)
+        for G in integrand_form_candidates(fe, F, xk)
+            ok(G) && return G
+        end
         # (real mode's √(A/B²) is √A/|B| on the real line, from √(1 - 1/x²) for asec and acsc: √A/B is
         # holomorphic, and the answer of ∫ x⁶ asec(x)/(x² - 1)^(5/2) for every complex x; 2026-12-11)
         # (or F times the locally constant κ = √A/(B √(A/B²)) = ±1, where the inverse function's own radical is
@@ -166,6 +171,86 @@ function holomorphic_real_parts(t)
     end
     Expr(:call, t.args[1], as...)
 end
+
+# candidate answers from real mode's Expr answer F of f with the integrand's own logarithms and radicals, for the
+# complex check to decide:
+#  * log(K xᵐ) in f, which real mode writes log K + m log x (for x > 0): log x as (log(K xᵐ) - log K)/m. Where log x
+#    multiplies a non-constant function its jump at x < 0 is not constant; ∫ (a + b log(c xⁿ))/(x² √(d - e x) √(d + e x))
+#  * (p B)ʳ in f with a parameter p in each term of p B, which real mode writes pʳ Bʳ (for p > 0): F times the locally
+#    constant κ = (p B)ʳ/(pʳ (p B/p)ʳ); ∫ (c - a² c x²)^(3/2)/√(asin(a x)), F′ = f for c > 0 only before
+# (the log-rewritten answer first, then each κ times F and times the log-rewritten answer)
+function integrand_form_candidates(f, F, xk::String)
+    xs = Symbol(xk)
+    hasx(u) = u === xs || (u isa Expr && any(hasx, u.args))
+    isparam(u) = u isa Symbol && u !== xs && !(string(u) in ("π", "pi", "ℯ", "im"))
+    iscall(t, op) = t isa Expr && t.head === :call && t.args[1] === op
+    out = Any[]
+    # (the logarithms log(K xᵐ) of f: K free of x, m free of x, xᵐ the one factor with x)
+    logs = Tuple{Any,Any,Any}[]          # (u, K, m)
+    function walklog(t)
+        t isa Expr || return
+        if iscall(t, :log) && length(t.args) == 2
+            u = t.args[2]
+            fs = iscall(u, :*) ? u.args[2:end] : Any[u]
+            ix = findall(hasx, fs)
+            if length(ix) == 1
+                g = fs[ix[1]]
+                m = g === xs ? 1 : (iscall(g, :^) && g.args[2] === xs && !hasx(g.args[3])) ? g.args[3] : nothing
+                if m !== nothing && !(g === xs && length(fs) == 1)
+                    K = length(fs) == 1 ? 1 : Expr(:call, :*, fs[setdiff(eachindex(fs), ix)]...)
+                    push!(logs, (u, K, m))
+                end
+            end
+        end
+        foreach(walklog, t.args)
+    end
+    walklog(f)
+    G = F
+    if length(logs) == 1 && !any_log_x(f, xs)
+        u, K, m = logs[1]
+        sub(t) = t isa Expr ? (iscall(t, :log) && length(t.args) == 2 && t.args[2] === xs ?
+                 :((log($u) - log($K)) / $m) : Expr(t.head, map(sub, t.args)...)) : t
+        # (tidied first: a nested call's answer writes log x as log(((x/(d/e)) d)/e), the outermost call's tidy
+        # pass as log x)
+        Ft = tidy_expr_answer(F)
+        Gt = sub(Ft)
+        Gt == Ft || (G = Gt; push!(out, G))
+    end
+    # (the radicals (p B)ʳ of f with x: sqrt, or a power with an exponent not an integer)
+    terms(t) = iscall(t, :+) ? reduce(vcat, map(terms, t.args[2:end])) :
+               iscall(t, :-) && length(t.args) == 3 ? vcat(terms(t.args[2]), terms(t.args[3])) :
+               iscall(t, :-) && length(t.args) == 2 ? terms(t.args[2]) : Any[t]
+    hasfactor(t, p) = t === p || (iscall(t, :*) && any(a -> hasfactor(a, p), t.args[2:end])) ||
+                      (iscall(t, :^) && t.args[2] === p && t.args[3] isa Integer && t.args[3] > 0) ||
+                      (iscall(t, :-) && length(t.args) == 2 && hasfactor(t.args[2], p))
+    κs = Any[]
+    function walkrad(t)
+        t isa Expr || return
+        A, r = iscall(t, :sqrt) && length(t.args) == 2 ? (t.args[2], 1 // 2) :
+               iscall(t, :^) && length(t.args) == 3 && !(t.args[3] isa Integer) && !hasx(t.args[3]) ?
+                   (t.args[2], t.args[3]) : (nothing, nothing)
+        if A !== nothing && hasx(A)
+            ts = terms(A)
+            for p in unique(filter(isparam, collect_leaves(A)))
+                if all(s -> hasfactor(s, p), ts)
+                    κ = :($A ^ $r / ($p ^ $r * ($A / $p) ^ $r))
+                    any(==(κ), κs) || push!(κs, κ)
+                end
+            end
+        end
+        foreach(walkrad, t.args)
+    end
+    walkrad(f)
+    for κ in κs
+        push!(out, :($κ * $F))
+        G === F || push!(out, :($κ * $G))
+    end
+    out
+end
+any_log_x(t, xs) = t isa Expr && ((t.head === :call && t.args[1] === :log && length(t.args) == 2 && t.args[2] === xs) ||
+                                  any(a -> any_log_x(a, xs), t.args))
+collect_leaves(t, acc = Any[]) = (t isa Expr ? foreach(a -> collect_leaves(a, acc), t.head === :call ? t.args[2:end] : t.args) :
+                                  push!(acc, t); acc)
 
 # √(A/B^(2k)) as √A/Bᵏ in an Expr answer (the same object when there is none)
 function split_square_denominators(t)

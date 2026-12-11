@@ -2485,3 +2485,19 @@ end
         @test Risch.complex_answer_ok_signs(f, F, "x")
     end
 end
+
+@testset "complex mode: real mode's answer with the integrand's own logarithms and radicals" begin
+    # (real mode writes log(c xⁿ) as log c + n log x and (p B)ʳ as pʳ Bʳ, which hold for x > 0 and p > 0: the answer
+    # with log x as (log(c xⁿ) - log c)/n, or times the locally constant (p B)ʳ/(pʳ (p B/p)ʳ); 2026-12-11)
+    hyp = Risch.HYP_ANSWERS[]
+    Risch.HYP_ANSWERS[] = false
+    try
+        for f in (:((a + b * log(c * x ^ n)) / (x ^ 2 * sqrt(d - e * x) * sqrt(d + e * x))),
+                  :((c - a ^ 2 * c * x ^ 2) ^ (3 / 2) / sqrt(asin(a * x))))
+            F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+            @test Risch.complex_answer_ok_signs(f, F, "x")
+        end
+    finally
+        Risch.HYP_ANSWERS[] = hyp
+    end
+end
