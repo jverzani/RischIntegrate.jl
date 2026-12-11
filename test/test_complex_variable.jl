@@ -2398,3 +2398,20 @@ end
         @test Risch.complex_answer_ok_signs(f, F, "x")
     end
 end
+
+@testset "complex mode: (c xⁿ)^(1/n) as κ x, κ constant off ℝ (steps XK, KP)" begin
+    # ((c xⁿ)^(1/n)/x has a zero derivative for every complex x; (c xⁿ)^(1/n)/(xⁿ)^(1/n) only on x > 0)
+    for f in (:(1 / (x * (a * x ^ n) ^ (1 / n))), :((c * x ^ n) ^ (1 / n) * (a + b * (c * x ^ n) ^ (1 / n))),
+              :((c * x ^ 2) ^ (1 / n) / x))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+        @test !occursin("(x ^ n) ^ (1 / n)", string(F))
+    end
+end
+
+@testset "complex mode: step MR with i as an opaque constant ((a + i a tan)^(3/2), real-first)" begin
+    # (over ℚ(i) step MR refused the radicand a + i a s; real-first with im then ran step IP past its 30 s cap)
+    f = :(cot(c + d * x) ^ 4 * (a + im * a * tan(c + d * x)) ^ (3 / 2) * (A + B * tan(c + d * x)))
+    F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+    @test Risch.complex_answer_ok_signs(f, F, "x")
+end

@@ -35,6 +35,8 @@ function is_imag_unit(t)
     t isa Complex ? (iszero(real(t)) && isone(imag(t))) : string(t) in ("im", "I", "1im")
 end
 has_imag_unit(t) = is_imag_unit(t) || (isnode(t) && any(has_imag_unit, arguments(t)))
+# an imaginary-unit leaf (im, I, a Complex), not √(-1)
+has_imag_leaf(t) = isnode(t) ? any(has_imag_leaf, arguments(t)) : is_imag_unit(t)
 # the first imaginary-unit subterm of t, else nothing
 function find_imag_unit(t)
     is_imag_unit(t) && return t

@@ -1807,7 +1807,9 @@ function split_symbolic_power_content(f, x, build, lift)
                 vs = [(u, j) for (u, j) in bfs if has_x(u, xk)]
                 if !isempty(cs) && !isempty(vs)
                     V = prod_term(Any[pw(u, j) for (u, j) in vs])
-                    Vs = mk(bd, :^, V, s)
+                    # x^m when V = x^k with s k = m rational: (c xⁿ)^(1/n)/x is constant off ℝ too (as step KP)
+                    m = power_x_exponent(V, s, x; mul = (a, b) -> mk(bd, :*, a, b))
+                    Vs = m === nothing ? mk(bd, :^, V, s) : isone(m) ? x : mk(bd, :^, x, bd.lift(m))
                     push!(gs, pw(Vs, k))
                     push!(Ks, pw(mk(bd, :/, t, Vs), k))
                     continue
