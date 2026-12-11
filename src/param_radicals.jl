@@ -253,8 +253,12 @@ function integrate_param_radicals(f, x, rads; build = nothing, lift = nothing, v
     # is an opaque square root, and (2026-12-10) also for √κ = σ with a parameter: R(u)^e = u₀^e/κ^e there wherever
     # κ > 0 (real parameters), and the answer keeps the integrand's radicand, √((y - x)² + h²), not √(1 + ((x - y)/h)²),
     # which a caller's simplifier could not take back without h > 0 (SymJIntegrate, SymPy #10211). Not for a rational
-    # σ: later steps take the parameter-free radical (step AS's √(1 - u²) for √(1 - c²(x/c)²), κ = 1)
-    map_rads = s isa Tuple || σ === nothing || crational(σ) === nothing
+    # σ: later steps take the parameter-free radical (step AS's √(1 - u²) for √(1 - c²(x/c)²), κ = 1). Nor when the
+    # caller's oracle does not know σ's sign: then κ^(1/2) = √(σ²), and the answer's log(√u₀/√(σ²) + v/σ) σ/√(σ²) has
+    # a form for each sign where log(√(1 + v²) + v) σ/√(σ²) is one asinh to a caller (SymJIntegrate, SymPy #12568:
+    # ∫ ds/√(c² + (3 - w s)²) split into four cases on c, w)
+    map_rads = s isa Tuple || σ === nothing ||
+               (crational(σ) === nothing && oracle_sign(σ, T.consts) in (1, -1))
     asin_atan = map_rads && σ === nothing && !(crational(κ) !== nothing ? crational(κ) > 0 : oracle_sign(κ, T.consts) == 1)
     function walk_back(t)
         safe_iscall(t) || return string(t) == xk ? back : t
