@@ -275,6 +275,11 @@ a complex zero, `sqrt(a + (0 + 0im))`, so the answer evaluates for negative `a` 
 of real mode, the complex routes below take over. They always answer integrands with `log(exp(u))`, and they go first
 for integrands with `im` and for Gaussians, which they write with `erfi`. When they refuse, real mode's answer is
 tried after all, checked the same way: for an integrand with `im`, and for an answer with `erf` or `erfi`.
+Real mode's real parts of analytic functions (`clausen2`, `repolylog`, `impolylog`, `rehyp2f1`, `imhyp2f1`, as in
+`∫ asin(a x)/x` or `∫ atan(x) log(x)/x`) are written as their holomorphic continuations, `Im Li₂(e^{iφ})` as
+`(polylog(2, exp(im φ)) - polylog(2, exp(-im φ)))/(2im)`. Real mode's `√(A/B²)` (from `asec` and `acsc`), which is
+`√A/|B|` on the real line, becomes `√A/B`, or the answer gets the factor `√A/(B √(A/B²)) = ±1`, constant where it is
+smooth, as Rubi writes it.
 
 | Integrand | Support | Answer |
 |---|---|---|
