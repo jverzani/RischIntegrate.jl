@@ -349,10 +349,13 @@ end
     # (sin(√x) log x since 2026-12-08: real mode's answer with Si, as a ComplexSpecialTerm)
     @test dok(Risch.risch_integrate(:(sin(sqrt(x))*log(x)), :x; build = Risch.expr_build, lift = identity,
                                     domain = :complex), :(sin(sqrt(x))*log(x)), :x)
-    for f in (:(sin(sqrt(x^2+1))), :(sin(sqrt(x))*sqrt(x+1)), :(sin(cbrt(x))))
-        @test_throws Risch.RischNotImplemented Risch.risch_integrate(
+    # (real mode's NotElementary for a parameter-free integrand the complex routes refuse, since 2026-12-11)
+    for f in (:(sin(sqrt(x^2+1))), :(sin(sqrt(x))*sqrt(x+1)))
+        @test_throws Risch.NotElementary Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     end
+    @test_throws Risch.RischNotImplemented Risch.risch_integrate(
+        :(sin(cbrt(x))), :x; build = Risch.expr_build, lift = identity, domain = :complex)
     G = Risch.risch_integrate(:(1/(x^3+x+1)+exp(sqrt(a*x+b))), :x;
                               build = Risch.expr_build, lift = identity, domain = :complex)
     @test G isa Risch.ComplexIntegralWithRootSums
@@ -562,17 +565,17 @@ end
           string(Risch.risch_integrate(:(1 / (x ^ 2 + a)), :x; build = Risch.expr_build, lift = identity,
                                        domain = :complex))
     @test_throws Risch.TimedOut Risch.risch_integrate(:x, :x; domain = :complex, timeout = 0)
-    @test_throws Risch.RischNotImplemented Risch.in_call_state() do
+    @test_throws Risch.NotElementary Risch.in_call_state() do      # (real mode's, since 2026-12-11)
         Risch.risch_integrate(:(sqrt(-1 - x^3)), :x; domain = :complex)
     end
     @test string(@integrate(x^2, x)) == string(@integrate(x^2, x, domain = :real))
 end
 
 @testset "integration domain policy" begin
-    # (a probe the two domains answer differently: real mode settles it (an elliptic integral: a ₂F₁ answer, or
-    # NotElementary without HYP_ANSWERS), complex mode refuses it; atan(x)² until 2026-12-11, when complex mode began
-    # answering it)
-    probe = :(x / (sqrt(1 + x) * sqrt(1 - x + x^2)))
+    # (a probe the two domains answer differently: real mode answers it, complex mode refuses it; atan(x)² until
+    # 2026-12-11, when complex mode began answering it, then the elliptic x/(√(1 + x) √(1 - x + x²)), until complex
+    # mode raised real mode's NotElementary for it)
+    probe = :(Ei(1, a + b * x))
     @test Risch.CALL_DOMAIN[] === nothing
     @test_throws ArgumentError Risch.risch_integrate(:x, :x; domain = nothing)
     Base.ScopedValues.with(Risch.CALL_DOMAIN => :complex) do
@@ -618,7 +621,6 @@ end
         Risch.risch_integrate(probe, :x; build = Risch.expr_build, lift = identity, domain = domain)
         :accepted
     catch err
-        err isa Risch.NotElementary && return :accepted     # (real mode settles it: ₂F₁ answer or NotElementary by HYP_ANSWERS)
         err isa Risch.RischNotImplemented || rethrow()
         :refused
     end
@@ -671,8 +673,8 @@ end
         f = :(1 / (x^3 + x + 1) + sqrt(x^3 + 1))
         @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
         Risch.HYP_ANSWERS[] = false
-        @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity,
-                                                                     domain = :complex)
+        @test_throws Risch.NotElementary Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity,
+                                                               domain = :complex)
     finally
         Risch.HYP_ANSWERS[] = hyp
     end
@@ -848,7 +850,12 @@ end
     for f in (:(log(x)*log(-x)), :(log(x)*log(x^2)), :(log(x)*log(2*x)), :(sin(log(x))), :(exp(log(x))))
         @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
     end
-    for f in (:(log(log(x))*log(-log(x))), :(log(log(x))*log(log(x)^2)), :(x*log(exp(x))), :(log(x-x)))
+    # (real mode's NotElementary for a parameter-free integrand the complex routes refuse, since 2026-12-11)
+    for f in (:(log(log(x))*log(-log(x))), :(log(log(x))*log(log(x)^2)))
+        @test_throws Risch.NotElementary Risch.risch_integrate(f, :x;
+            build = Risch.expr_build, lift = identity, domain = :complex)
+    end
+    for f in (:(x*log(exp(x))), :(log(x-x)))
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -914,8 +921,11 @@ end
     for f in (:(exp(log(x))), :(sin(log(x))*log(x)))
         @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
     end
-    for f in (:(log(exp(x))*exp(x)), :(exp(x)*log(x)*log(-x)), :(exp(x)*log(x)*log(x^2)))
-        @test_throws Risch.RischNotImplemented Risch.risch_integrate(f, :x;
+    @test_throws Risch.RischNotImplemented Risch.risch_integrate(:(log(exp(x))*exp(x)), :x;
+        build = Risch.expr_build, lift = identity, domain = :complex)
+    # (real mode's NotElementary for a parameter-free integrand the complex routes refuse, since 2026-12-11)
+    for f in (:(exp(x)*log(x)*log(-x)), :(exp(x)*log(x)*log(x^2)))
+        @test_throws Risch.NotElementary Risch.risch_integrate(f, :x;
             build = Risch.expr_build, lift = identity, domain = :complex)
     end
     SymEngine.@vars x a b c
@@ -1798,8 +1808,9 @@ end
             Risch.HYP_ANSWERS[] = hyp
         end
     end
+    # (real mode's NotElementary for a parameter-free integrand the complex routes refuse, since 2026-12-11)
     for f in (:(sqrt(x^2 + 1) * sqrt(x^2 + 2)),)
-        @test_throws Risch.RischNotImplemented Risch.risch_integrate(
+        @test_throws Risch.NotElementary Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     end
 end
@@ -1938,7 +1949,10 @@ end
     for f in (:(sqrt(x) * sqrt(x + 1)), :(x^a))
         @test dok(Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex), f, :x)
     end
-    for f in (:(sqrt(sin(x))), :(cbrt(x)))
+    # (real mode's NotElementary for a parameter-free integrand the complex routes refuse, since 2026-12-11)
+    @test_throws Risch.NotElementary Risch.risch_integrate(
+        :(sqrt(sin(x))), :x; build = Risch.expr_build, lift = identity, domain = :complex)
+    for f in (:(cbrt(x)),)
         @test_throws Risch.RischNotImplemented Risch.risch_integrate(
             f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     end
@@ -2497,6 +2511,10 @@ end
             F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
             @test Risch.complex_answer_ok_signs(f, F, "x")
         end
+        # (real mode's NotElementary of an integrand without parameters, where the complex routes refuse; with a
+        # parameter the refusal stands: real mode's decision can rest on the parameter's sign)
+        @test_throws Risch.NotElementary Risch.risch_integrate(:(x / (sqrt(1 + x) * sqrt(1 - x + x ^ 2))), :x;
+                                                               build = Risch.expr_build, lift = identity, domain = :complex)
     finally
         Risch.HYP_ANSWERS[] = hyp
     end

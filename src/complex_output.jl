@@ -37,7 +37,8 @@ has_log_of_exp(t) = safe_iscall(t) && !isempty(arguments(t)) &&
 # (off: the complex routes only, as the tests of those routes run them)
 const REAL_FIRST = Ref(true)
 function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = false,
-                            saw_special::Union{Nothing,Base.RefValue{Bool}} = nothing)
+                            saw_special::Union{Nothing,Base.RefValue{Bool}} = nothing,
+                            saw_nonelem::Union{Nothing,Base.RefValue{Any}} = nothing)
     # (parameters allowed: real mode chooses forms by their signs, erfi(√a x) for a > 0 or atan vs atanh, where complex
     # mode answers for every real value at once, so the answer is checked as a holomorphic antiderivative at several
     # sign patterns of the parameters below, and refused when one fails; 2026-12-06: real mode's answers pass that
@@ -125,6 +126,11 @@ function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = fa
     catch err
         # (any failure of real mode is no answer here, a DivideError for log(x - x) too: the complex routes go on)
         (err isa InterruptException || err isa TimedOut) && rethrow()
+        # (real mode's NotElementary of an integrand without parameters noted in saw_nonelem: complex mode raises it
+        # where its own routes refuse, risch_integrate.jl; with parameters real mode's decision can rest on their
+        # signs; user, 2026-12-11: ∫ x/(√(1 + x) √(1 - x + x²)), elliptic)
+        (err isa NotElementary && saw_nonelem !== nothing && isempty(complex_check_params(fe, string(xs)))) &&
+            (saw_nonelem[] = err)
         nothing
     end
     try
