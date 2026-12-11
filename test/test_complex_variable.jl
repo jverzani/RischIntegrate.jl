@@ -2415,3 +2415,30 @@ end
     F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
     @test Risch.complex_answer_ok_signs(f, F, "x")
 end
+
+@testset "complex mode: real mode's real parts as holomorphic continuations (Cl₂, Re/Im Liₙ, Re/Im ₂F₁)" begin
+    # (on the real line each continuation equals the real-part function it replaces)
+    vals = Dict(:φ => 0.7, :ρ => 0.6, :σ => -1.3)
+    ev(t) = t isa Symbol ? get(vals, t, t === :π ? π : t) : t isa Expr ?
+        Risch.op_function(t)(map(ev, t.args[2:end])...) : t
+    for t in (:(clausen2(φ)), :(clausen(2, φ)), :(clausen(3, φ)), :(repolylog(2, ρ, φ)), :(impolylog(3, ρ, φ)),
+              :(repolylog(1, ρ, φ)), :(rehyp2f1(2, σ, ρ, φ)), :(imhyp2f1(1, σ, ρ, φ)))
+        @test ev(Risch.holomorphic_real_parts(t)) ≈ ev(t) atol = 1e-12
+    end
+    # (asin, acos, acsc with Cl₂; atan(x) log(x)/x with Im Li₂ and Im Li₃; exp(-2 atan(a x)) with Re ₂F₁)
+    for f in (:(asin(a * x) / x), :(acos(c * exp(a + b * x))), :(acsc(a * x ^ n) / x), :(atan(x) * log(x) / x),
+              :(exp(-2 * atan(a * x))), :(exp(acsc(a * x)) / x))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test dok(F, f, :x)
+        @test !any(n -> occursin(string(n), string(F)), Risch.REAL_PART_OPS)
+    end
+end
+
+@testset "complex mode: real mode's √(A/B²) with the integrand's √A (asec, acsc)" begin
+    # (√((x² - 1)/x²) is √(x² - 1)/|x| on ℝ: F′ = -f for Re x < 0 before; then F times the locally constant
+    # √(x² - 1)/(x √((x² - 1)/x²)))
+    for f in (:(((-1 + x ^ 2) ^ (5 / 2) * acsc(x)) / x ^ 3), :((x ^ 6 * asec(x)) / (-1 + x ^ 2) ^ (5 / 2)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity, domain = :complex)
+        @test Risch.complex_answer_ok_signs(f, F, "x")
+    end
+end

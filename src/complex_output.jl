@@ -65,6 +65,10 @@ function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = fa
         # acosh(u) has those branches, and √(u² - 1) differs for Re u < 0; 2026-12-08, Rubi 7.2 refused at every sign
         # pattern)
         F = acosh_branch_radicals(fe, F, xs, expr_build, identity)
+        # (real mode's real parts, Cl₂ for ∫ asin(a x)/x, Ti₂ for ∫ atan(x) log(x)/x, Re ₂F₁ for ∫ exp(-2 atan(a x)), as
+        # their holomorphic continuations, holomorphic_real_parts below; 2026-12-11, 18 of the 2990 sample's complex
+        # refusals real mode verifies)
+        F isa IntegralWithRootSums || (F = holomorphic_real_parts(F))
         # (an elementary answer only: Ei, Si, Ci, polylogarithms and the real forms of real mode have no complex
         # methods, and the complex routes return those as objects that evaluate them; Gaussians go there too)
         # (real mode's RootSums with `fallback` and Expr input only: as ComplexRealRootSums, principal logarithms, the
@@ -90,7 +94,22 @@ function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = fa
             fallback || return nothing
         end
         # (a holomorphic antiderivative for every real value of the parameters: at each sign pattern)
-        complex_answer_ok_signs(fe, F, string(xs)) || return nothing
+        if !complex_answer_ok_signs(fe, F, string(xs))
+            # (real mode's √(A/B²) is √A/|B| on the real line, from √(1 - 1/x²) for asec and acsc: √A/B is
+            # holomorphic, and the answer of ∫ x⁶ asec(x)/(x² - 1)^(5/2) for every complex x; 2026-12-11)
+            # (or F times the locally constant κ = √A/(B √(A/B²)) = ±1, where the inverse function's own radical is
+            # √(1 - 1/x²) and the integrand's √(x² - 1): ∫ (x² - 1)^(5/2) acsc(x)/x³, F′ = -f for Re x < 0, as
+            # Rubi writes x √(1 - 1/x²)/√(x² - 1))
+            G = split_square_denominators(F)
+            G === F && return nothing
+            if !complex_answer_ok_signs(fe, G, string(xs))
+                κs = square_denominator_factors(F)
+                length(κs) == 1 || return nothing
+                G = :($(κs[1]) * $F)
+                complex_answer_ok_signs(fe, G, string(xs)) || return nothing
+            end
+            F = G
+        end
         # (a complex zero in each branch-cut argument with a parameter, as the complex routes write it: √(a + 0im)
         # evaluates at a < 0 where √a throws; unless the answer then fails the check, where the integrand has the same
         # power of a negated parameter: Julia's -(b + 0im) is -b - 0.0im, below the cut, and the answer's (-b + 0im)
@@ -110,6 +129,70 @@ function complex_real_first(f, x; build, lift, verify::Bool, fallback::Bool = fa
         nothing
     end
 end
+# real mode's real parts of analytic functions as holomorphic functions of x, on Expr answers. For real x each argument
+# is real, and the conjugate of g(z) is ḡ(z̄) with ḡ the function of the conjugate coefficients, so
+#   Re g = (g(z) + ḡ(z̄))/2,   Im g = (g(z) - ḡ(z̄))/(2i),   z = ρ e^(iφ), z̄ = ρ e^(-iφ),
+# continue off the real line as functions of ρ and φ: the continuation of a real antiderivative is a local
+# antiderivative in ℂ (the answer check decides, at every sign pattern):
+#   clausen2(φ) = Im Li₂(e^(iφ)),  clausen(n, φ) = Re (n odd) or Im (n even) Liₙ(e^(iφ)),
+#   repolylog(n, ρ, φ), impolylog(n, ρ, φ) = Re, Im Liₙ(ρ e^(iφ)),
+#   rehyp2f1(k, σ, ρ, φ), imhyp2f1(k, σ, ρ, φ) = Re, Im ₂F₁(k, iσ; 1 + iσ; ρ e^(iφ)), ḡ with -σ
+# (Li₁(z) = -log(1 - z), elementary)
+const REAL_PART_OPS = (:clausen2, :clausen, :repolylog, :impolylog, :rehyp2f1, :imhyp2f1)
+function holomorphic_real_parts(t)
+    t isa Expr && t.head === :call || return t
+    as = Any[holomorphic_real_parts(a) for a in t.args[2:end]]
+    op = t.args[1] isa Symbol ? t.args[1] : nameof(t.args[1])
+    op in REAL_PART_OPS || return Expr(:call, t.args[1], as...)
+    li(n, z) = n == 1 ? :(-(log(1 - $z))) : :(polylog($n, $z))
+    e(s, φ) = :(exp($(s * im) * $φ))
+    # (re: ½ (g + ḡ); im: -½ i (g - ḡ))
+    part(re, g, gbar) = re ? :(1//2 * ($g + $gbar)) : :($(-im / 2) * ($g - $gbar))
+    if op === :clausen2 && length(as) == 1
+        φ = as[1]
+        return part(false, li(2, e(1, φ)), li(2, e(-1, φ)))
+    elseif op === :clausen && length(as) == 2 && as[1] isa Integer
+        n, φ = as
+        return part(isodd(n), li(n, e(1, φ)), li(n, e(-1, φ)))
+    elseif op in (:repolylog, :impolylog) && length(as) == 3 && as[1] isa Integer
+        n, ρ, φ = as
+        return part(op === :repolylog, li(n, :($ρ * $(e(1, φ)))), li(n, :($ρ * $(e(-1, φ)))))
+    elseif op in (:rehyp2f1, :imhyp2f1) && length(as) == 4
+        k, σ, ρ, φ = as
+        g = :(_₂F₁($k, $im * $σ, 1 + $im * $σ, $ρ * $(e(1, φ))))
+        gbar = :(_₂F₁($k, $(-im) * $σ, 1 + $(-im) * $σ, $ρ * $(e(-1, φ))))
+        return part(op === :rehyp2f1, g, gbar)
+    end
+    Expr(:call, t.args[1], as...)
+end
+
+# √(A/B^(2k)) as √A/Bᵏ in an Expr answer (the same object when there is none)
+function split_square_denominators(t)
+    t isa Expr && t.head === :call || return t
+    as = Any[split_square_denominators(a) for a in t.args[2:end]]
+    if t.args[1] === :sqrt && length(as) == 1 && as[1] isa Expr && as[1].head === :call && as[1].args[1] === :/ &&
+       length(as[1].args) == 3
+        A, D = as[1].args[2], as[1].args[3]
+        if D isa Expr && D.head === :call && D.args[1] === :^ && length(D.args) == 3 && D.args[3] isa Integer &&
+           iseven(D.args[3]) && D.args[3] > 0
+            k = D.args[3] ÷ 2
+            return :(sqrt($A) / $(k == 1 ? D.args[2] : :($(D.args[2]) ^ $k)))
+        end
+    end
+    all(i -> as[i] === t.args[i + 1], eachindex(as)) ? t : Expr(:call, t.args[1], as...)
+end
+
+# the factors √A/(B √(A/B²)) of the distinct √(A/B²) of an Expr answer
+function square_denominator_factors(t, acc = Any[])
+    t isa Expr && t.head === :call || return acc
+    if t.args[1] === :sqrt
+        G = split_square_denominators(t)
+        G !== t && !any(a -> a.args[3] == t, acc) && push!(acc, :($G / $t))
+    end
+    foreach(a -> square_denominator_factors(a, acc), t.args[2:end])
+    acc
+end
+
 # real mode inside complex mode runs for REAL_FIRST_TIME[] seconds at most (within the call's own `timeout`): past it,
 # nothing, and the complex routes go on (2026-12-07: a radical integrand of the tests with parameters spent hours of
 # real mode in a resultant over a field of parameters; 30 s since 2026-12-08: at 20 s a dozen of the 2990 sample's
