@@ -15,15 +15,20 @@ jobs:
   test:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }} - ${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120  # (pre takes about 55 min; macOS runners have taken 75–90 min)
+    timeout-minutes: 120  # (macOS runners have taken 75–90 min)
+    # a prerelease failure shows on its job but does not fail the workflow (prereleases have compiler bugs)
+    continue-on-error: ${{ matrix.version == 'pre' }}
     permissions: # needed to allow julia-actions/cache to proactively delete old caches that it has created
       actions: write
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        # pre (the slowest job) on pushes to main and tags only, not on pull requests
-        version: ${{ fromJSON(github.event_name == 'pull_request' && '["1.12", "1.13"]' || '["1.12", "1.13", "pre"]') }}
+        # pre on pull requests too: it takes about 25 min, no longer than the other jobs (it was on pushes to main only)
+        version:
+          - '1.12'
+          - '1.13'
+          - 'pre'
         os:
           - ubuntu-latest
         arch:
