@@ -80,7 +80,9 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
         # mode uses signs to choose a real form; SymJ passes its assumptions as a sign oracle on every call)
         # (real mode first where no branch is at stake, then the complex routes; Expr answers tidied, complex_output.jl)
         saw_special = Ref(false)
-        F = complex_real_first(f, x; build = build, lift = lift, verify = verify, saw_special = saw_special)
+        saw_nonelem = Ref{Any}(nothing)
+        F = complex_real_first(f, x; build = build, lift = lift, verify = verify, saw_special = saw_special,
+                               saw_nonelem = saw_nonelem)
         # (complex constants, i, written as they are: COMPLEX_OUT lifts real mode's guard on the real-form output)
         F === nothing && (F = try
             Base.ScopedValues.with(COMPLEX_OUT => true) do
@@ -124,6 +126,8 @@ Base.@nospecializeinfer function risch_integrate(@nospecialize(f), @nospecialize
                     nothing
                 end
             end
+            # (real mode's NotElementary of a parameter-free integrand, complex_real_first: in place of the refusal)
+            (G === nothing && err isa RischNotImplemented && saw_nonelem[] !== nothing) && throw(saw_nonelem[])
             G === nothing && rethrow()
             G
         end)
