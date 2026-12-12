@@ -180,7 +180,7 @@ function maketerm_call(T, op, args)
                         () -> maketerm(TT, :call, Any[op; args...], nothing))
             try
                 r = attempt()
-                r isa Function && return r
+                symbolic_term(r) && return r
             catch
             end
         end
@@ -230,8 +230,8 @@ function root_power(mt, n, e)
     root === nothing ? nothing : isone(numerator(e)) ? root : root^numerator(e)
 end
 function auto_build(f, x)
-    typeof(x) <: Function || return x isa Number ? default_build : (op, args...) -> exact_call(x, op, args)
-    (op, args...) -> any(a -> a isa Function, args) ? symbolic_call(x, op, args) : deferred_call(x, op, args)
+    symbolic_term(x) || return x isa Number ? default_build : (op, args...) -> exact_call(x, op, args)
+    (op, args...) -> any(symbolic_term, args) ? symbolic_call(x, op, args) : deferred_call(x, op, args)
 end
 # op on terms of a callable type; without a method (RischIntegrate's numeric polylog of a SymJ term, casbench F 185),
 # PolyLog's li2 and li, which such types may extend, else the call built with `maketerm`

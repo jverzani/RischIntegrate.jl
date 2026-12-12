@@ -1939,6 +1939,26 @@ end
     @test !occursin("sqrt(1)", string(F))
 end
 
+# SymJ's terms are not `Function`s since SymJ #310, but are symbolic terms still (cos(1) kept, not a float); a stand-in
+# module of that name (SymJ is not a test dependency)
+module SymJ
+struct Sym end
+end
+module OtherTerms
+struct T end
+struct U end
+end
+Risch.symbolic_term_type(::Type{OtherTerms.U}) = true       # a package's own symbolic term type, by the trait
+@testset "symbolic term types: Functions, SymJ's terms, the trait" begin
+    @test Risch.symbolic_term(SymJ.Sym())
+    @test Risch.symbolic_term(sin)
+    @test !Risch.symbolic_term(1) && !Risch.symbolic_term(:x) && !Risch.symbolic_term(:(x + 1))
+    SymEngine.@vars x
+    @test !Risch.symbolic_term(x)
+    @test !Risch.symbolic_term(OtherTerms.T())
+    @test Risch.symbolic_term(OtherTerms.U())
+end
+
 # H3 (b > 0, ₁F₁; x = eᵘ for log x) and H4 (xˢ sin, cos by ₁F₂); like Si/Ci terms added
 @testset "₁F₁, ₁F₂ answers; collected Si/Ci (phase 6 H3, H4)" begin
     Risch.HYP_ANSWERS[] = true
