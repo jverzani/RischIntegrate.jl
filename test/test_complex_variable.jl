@@ -2503,8 +2503,11 @@ end
 @testset "complex mode: real mode's answer with the integrand's own logarithms and radicals" begin
     # (real mode writes log(c xⁿ) as log c + n log x and (p B)ʳ as pʳ Bʳ, which hold for x > 0 and p > 0: the answer
     # with log x as (log(c xⁿ) - log c)/n, or times the locally constant (p B)ʳ/(pʳ (p B/p)ʳ); 2026-12-11)
-    hyp = Risch.HYP_ANSWERS[]
+    # (real-first's cap raised: these test the rewriting, not the time; 2305's real-mode answer takes ~8 s warm, past the
+    # 30 s cap on a slow CI runner with compilation, macOS aarch64 on #255)
+    hyp, cap = Risch.HYP_ANSWERS[], Risch.REAL_FIRST_TIME[]
     Risch.HYP_ANSWERS[] = false
+    Risch.REAL_FIRST_TIME[] = 300.0
     try
         for f in (:((a + b * log(c * x ^ n)) / (x ^ 2 * sqrt(d - e * x) * sqrt(d + e * x))),
                   :((c - a ^ 2 * c * x ^ 2) ^ (3 / 2) / sqrt(asin(a * x))))
@@ -2517,5 +2520,6 @@ end
                                                                build = Risch.expr_build, lift = identity, domain = :complex)
     finally
         Risch.HYP_ANSWERS[] = hyp
+        Risch.REAL_FIRST_TIME[] = cap
     end
 end
