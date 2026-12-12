@@ -5503,3 +5503,18 @@ end
     F3 = Risch.risch_integrate(:(1 / sqrt(c ^ 2 + (3 - w * s) ^ 2)), :s; build = Risch.expr_build, lift = identity)
     @test occursin("sqrt(1 + ", string(F3)) && !occursin("/ sqrt(c ^ 2) +", string(F3))
 end
+
+@testset "square roots of a power with a repeated factor on every interval (step SQ, not step RP)" begin
+    # (√(x⁶) as (√(x²))³ sent √(x²) to the Euler substitution t = √(x²) + x, which is 0 where √(x²) = -x: the answer of
+    # ∫ √(a x⁶)/(x (1 - x⁴)) was wrong for x < 0; Rubi 1.3.2 #519, 2026-12-11)
+    ev(t, xv, av) = Core.eval(@__MODULE__, Expr(:let, Expr(:block, :(x = $xv), :(a = $av)), t))
+    for f in (:(1 / (1 - x ^ 4) - sqrt(a * x ^ 6) / (x * (1 - x ^ 4))), :(sqrt(x ^ 6) / (x * (1 - x ^ 4))),
+              :(sqrt(x ^ 10) / (1 + x ^ 2)), :(sqrt(x ^ 6) / (1 + x)), :(sqrt(a * x ^ 6) / (1 + x ^ 2)))
+        F = Risch.risch_integrate(f, :x; build = Risch.expr_build, lift = identity)
+        for xv in (0.5, -0.5, 2.5, -2.5), av in (1.0, 2.0)
+            d = (ev(F, complex(xv + 1e-6), av) - ev(F, complex(xv - 1e-6), av)) / 2e-6
+            @test isapprox(d, ev(f, complex(xv), av); rtol = 1e-5, atol = 1e-8)
+        end
+    end
+    @test string(Risch.risch_integrate(:((x ^ 6) ^ (1 / 3)), :x; build = Risch.expr_build, lift = identity)) == "1//3 * x ^ 3"
+end
